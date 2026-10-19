@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Kheldim",
+    "slug": "kheldim-nepal",
+    "scheme": "kheldim",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.kheldim.app",
+      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+    },
+    "android": { "package": "com.kheldim.app" },
+    "web": { "bundler": "metro", "output": "single", "name": "Kheldim · Book. Play. Belong." },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Kheldim to scan booking passes for venue check-in.",
+          "recordAudioAndroid": false
+        }
+      ]
+    ],
+    "experiments": { "typedRoutes": false }
+  }
+}

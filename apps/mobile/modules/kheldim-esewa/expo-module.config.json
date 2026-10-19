@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["KheldimEsewaModule"] },
+  "android": { "modules": ["expo.modules.kheldimesewa.KheldimEsewaModule"] }
+}

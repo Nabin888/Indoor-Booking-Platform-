@@ -1,0 +1,50 @@
+name: Verify Kheldim
+on: [push, pull_request]
+jobs:
+  dependency-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: kheldim
+          POSTGRES_PASSWORD: kheldim_local
+          POSTGRES_DB: kheldim
+        ports: [5432:5432]
+        options: --health-cmd="pg_isready -U kheldim" --health-interval=5s --health-retries=10
+      redis:
+        image: redis:7-alpine
+        ports: [6379:6379]
+    env:
+      DATABASE_URL: postgresql://kheldim:kheldim_local@localhost:5432/kheldim
+      REDIS_URL: redis://localhost:6379
+      COMMISSION_BPS: 800
+      ADVANCE_BPS: 1000
+      QR_SECRET: ci-only-booking-qr-secret-do-not-deploy
+      RUN_INTEGRATION: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run build -w @kheldim/domain
+      - run: npm run db:migrate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run export -w @kheldim/mobile
+      - run: npm run export:native -w @kheldim/mobile

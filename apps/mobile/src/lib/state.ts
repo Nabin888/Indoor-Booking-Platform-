@@ -1,0 +1,75 @@
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import type { Session, Slot, User, CreateBooking } from '@kheldim/domain';
+import { sessionStorage } from './session';
+export type Draft = {
+  venueId: string;
+  slot: Slot;
+  slots?: Slot[];
+  equipment: CreateBooking['equipment'];
+  key: string;
+};
+type AppState = {
+  user: User | null;
+  ready: boolean;
+  offline: boolean;
+  setOffline: (value: boolean) => void;
+  draft: Draft | null;
+  favorites: string[];
+  cart: Record<string, number>;
+  setSession: (s: Session | null) => Promise<void>;
+  hydrate: () => Promise<void>;
+  setDraft: (d: Draft | null) => void;
+  toggleFavorite: (id: string) => void;
+  addCart: (id: string) => void;
+  removeCart: (id: string) => void;
+};
+export const useApp = create<AppState>()(
+  persist(
+    (set) => ({
+      user: null,
+      ready: false,
+      offline: false,
+      setOffline: (offline) => set({ offline }),
+      draft: null,
+      favorites: [],
+      cart: {},
+      async setSession(session) {
+        await sessionStorage.set(session);
+        set({ user: session?.user ?? null });
+      },
+      async hydrate() {
+        try {
+          const s = await sessionStorage.load();
+          set({ user: s?.user ?? null });
+        } catch {
+          set({ user: null });
+        } finally {
+          set({ ready: true });
+        }
+      },
+      setDraft: (draft) => set({ draft }),
+      toggleFavorite: (id) =>
+        set((s) => ({
+          favorites: s.favorites.includes(id)
+            ? s.favorites.filter((f) => f !== id)
+            : [...s.favorites, id],
+        })),
+      addCart: (id) =>
+        set((s) => ({ cart: { ...s.cart, [id]: Math.min((s.cart[id] ?? 0) + 1, 10) } })),
+      removeCart: (id) =>
+        set((s) => {
+          const cart = { ...s.cart };
+          if ((cart[id] ?? 0) > 1) cart[id]!--;
+          else delete cart[id];
+          return { cart };
+        }),
+    }),
+    {
+      name: 'kheldim.preferences.v1',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (s) => ({ favorites: s.favorites, cart: s.cart }),
+    },
+  ),
+);

@@ -1,0 +1,7 @@
+{
+  "name": "kheldim-esewa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Kheldim native eSewa SDK bridge",
+  "main": "index.ts"
+}

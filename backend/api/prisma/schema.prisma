@@ -1,0 +1,271 @@
+generator client {
+  provider = "prisma-client-js"
+  binaryTargets = ["native", "debian-openssl-3.0.x"]
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+enum Role {
+  PLAYER
+  VENUE_OWNER
+  PLATFORM_ADMIN
+}
+enum BookingStatus {
+  PAYMENT_PENDING
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+  EXPIRED
+  REFUND_PENDING
+  REFUNDED
+}
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  phone String @unique
+  name String
+  role Role @default(PLAYER)
+  createdAt DateTime @default(now())
+  sessions Session[]
+  bookings Booking[]
+  venues Venue[]
+  requests MatchRequest[]
+  rewards RewardEntry[]
+  notifications Notification[]
+  memberships TeamMember[]
+  messages TeamMessage[]
+}
+model Session {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+  refreshHash String @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, revokedAt])
+}
+model Sport {
+  id String @id
+  name String
+  icon String
+  courts Court[]
+}
+model Venue {
+  id String @id
+  ownerId String @db.Uuid
+  owner User @relation(fields: [ownerId], references: [id])
+  name String
+  location String
+  city String
+  latitude Float
+  longitude Float
+  rating Float @default(0)
+  reviewCount Int @default(0)
+  image String
+  amenities String[]
+  featured Boolean @default(false)
+  cancellationHours Int @default(24)
+  courts Court[]
+  equipment Equipment[]
+  bookings Booking[]
+  @@index([city])
+}
+model Court {
+  id String @id
+  name String
+  venueId String
+  venue Venue @relation(fields: [venueId], references: [id])
+  sportId String
+  sport Sport @relation(fields: [sportId], references: [id])
+  format String
+  basePrice Int
+  active Boolean @default(true)
+  slots Slot[]
+}
+model Slot {
+  id String @id @default(uuid()) @db.Uuid
+  courtId String
+  court Court @relation(fields: [courtId], references: [id])
+  startsAt DateTime
+  endsAt DateTime
+  price Int
+  blocked Boolean @default(false)
+  booking Booking?
+  reservation BookingHour?
+  @@unique([courtId, startsAt])
+  @@index([courtId, startsAt, endsAt])
+}
+model Equipment {
+  id String @id
+  venueId String
+  venue Venue @relation(fields: [venueId], references: [id])
+  name String
+  detail String
+  price Int
+  stock Int
+  sizes String[]
+  selections BookingEquipment[]
+}
+model Booking {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+  venueId String
+  venue Venue @relation(fields: [venueId], references: [id])
+  slotId String? @unique @db.Uuid
+  slot Slot? @relation(fields: [slotId], references: [id])
+  originalSlotId String @db.Uuid
+  courtName String
+  startsAt DateTime
+  endsAt DateTime
+  status BookingStatus @default(PAYMENT_PENDING)
+  total Int
+  courtTotal Int
+  equipmentTotal Int
+  advance Int
+  commission Int
+  remaining Int
+  code String @unique
+  qrHash String? @unique
+  idempotencyKey String @db.Uuid
+  requestHash String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  equipment BookingEquipment[]
+  hours BookingHour[]
+  payment Payment?
+  ledger CommissionEntry?
+  @@unique([userId, idempotencyKey])
+  @@index([venueId, startsAt, status])
+  @@index([status, expiresAt])
+}
+model BookingHour {
+  id String @id @default(uuid()) @db.Uuid
+  bookingId String @db.Uuid
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  slotId String? @unique @db.Uuid
+  slot Slot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  startsAt DateTime
+  endsAt DateTime
+  price Int
+  @@index([bookingId, startsAt])
+}
+model BookingEquipment {
+  id String @id @default(uuid()) @db.Uuid
+  bookingId String @db.Uuid
+  booking Booking @relation(fields: [bookingId], references: [id])
+  equipmentId String
+  equipment Equipment @relation(fields: [equipmentId], references: [id])
+  quantity Int
+  size String?
+  unitPrice Int
+  @@unique([bookingId, equipmentId])
+}
+model Payment {
+  id String @id @default(uuid()) @db.Uuid
+  bookingId String @unique @db.Uuid
+  booking Booking @relation(fields: [bookingId], references: [id])
+  provider String @default("esewa")
+  transactionUuid String @unique @default(uuid()) @db.Uuid
+  providerReference String? @unique
+  amount Int
+  status String @default("PENDING")
+  verifiedAt DateTime?
+  createdAt DateTime @default(now())
+}
+model CommissionEntry {
+  id String @id @default(uuid()) @db.Uuid
+  bookingId String @unique @db.Uuid
+  booking Booking @relation(fields: [bookingId], references: [id])
+  amount Int
+  venueSettlement Int
+  createdAt DateTime @default(now())
+}
+model RewardEntry {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+  points Int
+  reason String
+  reference String @unique
+  createdAt DateTime @default(now())
+}
+model OpenMatch {
+  id String @id
+  title String
+  sportId String
+  venue String
+  startsAt DateTime
+  fee Int
+  capacity Int
+  joined Int
+  host String
+  skill String
+  description String
+  requests MatchRequest[]
+}
+model MatchRequest {
+  id String @id @default(uuid()) @db.Uuid
+  matchId String
+  match OpenMatch @relation(fields: [matchId], references: [id])
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+  status String @default("REQUESTED")
+  createdAt DateTime @default(now())
+  @@unique([matchId, userId])
+}
+model Notification {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+  title String
+  body String
+  reference String @unique
+  readAt DateTime?
+  createdAt DateTime @default(now())
+}
+model AuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+  actorId String
+  action String
+  entityId String
+  createdAt DateTime @default(now())
+  @@index([entityId, createdAt])
+}
+model Product {
+  id String @id
+  name String
+  category String
+  price Int
+  icon String
+  sizes String[]
+}
+model Team {
+  id String @id @default(uuid()) @db.Uuid
+  name String
+  sportId String
+  inviteCode String @unique
+  createdAt DateTime @default(now())
+  members TeamMember[]
+  messages TeamMessage[]
+}
+model TeamMember {
+  teamId String @db.Uuid
+  team Team @relation(fields: [teamId], references: [id])
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+  captain Boolean @default(false)
+  @@id([teamId, userId])
+}
+model TeamMessage {
+  id String @id @default(uuid()) @db.Uuid
+  teamId String @db.Uuid
+  team Team @relation(fields: [teamId], references: [id])
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id])
+  text String
+  createdAt DateTime @default(now())
+  @@index([teamId, createdAt])
+}

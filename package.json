@@ -1,0 +1,51 @@
+{
+  "name": "kheldim-platform",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "backend/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "mobile": "npm run start -w @kheldim/mobile",
+    "preview": "npm run web -w @kheldim/mobile",
+    "preapi": "npm run build -w @kheldim/domain",
+    "api": "npm run dev -w @kheldim/api",
+    "sandbox:configure": "node scripts/configure-esewa-sandbox.cjs",
+    "api:sandbox": "npm run build -w @kheldim/domain && npm run dev:sandbox -w @kheldim/api",
+    "sandbox:migrate": "node --env-file=.env.sandbox.local node_modules/prisma/build/index.js migrate deploy --schema backend/api/prisma/schema.prisma",
+    "sandbox:seed": "node --env-file=.env.sandbox.local --import tsx backend/api/prisma/seed.ts",
+    "test:integration:sandbox": "node --env-file=.env.sandbox.local node_modules/vitest/vitest.mjs run backend/api/src/bookings.integration.test.ts",
+    "build": "npm run build -w @kheldim/domain && npm run build -w @kheldim/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint apps/mobile backend/api/src packages --max-warnings=0",
+    "test": "vitest run",
+    "db:generate": "npm run db:generate -w @kheldim/api",
+    "db:migrate": "npm run db:migrate -w @kheldim/api",
+    "db:seed": "npm run db:seed -w @kheldim/api",
+    "test:ui": "node scripts/smoke-ui.cjs",
+    "test:ui:extra": "node scripts/check-ui.cjs",
+    "test:ui:owner": "node scripts/check-owner-ui.cjs",
+    "test:ui:home": "node scripts/check-home-design.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1",
+    "@types/node": "^22.18.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.9.10",
+    "react-native-reanimated": "4.5.1",
+    "react-native-worklets": "0.10.1",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.46.0",
+    "vitest": "^5.0.4"
+  },
+  "overrides": {
+    "react-native-reanimated": "4.5.1",
+    "react-native-worklets": "0.10.1"
+  }
+}

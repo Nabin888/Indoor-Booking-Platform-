@@ -1,0 +1,20 @@
+{
+  "usage": "Illustrative development fixtures, not verified media of the named venues.",
+  "license": "https://unsplash.com/license",
+  "kathmandu.jpg": {
+    "author": "Adil Sattarov",
+    "page": "https://unsplash.com/photos/MWrHPOOv8xQ",
+    "image": "https://images.unsplash.com/photo-1774798154048-8ea018a9cd1c?w=1000&q=80"
+  },
+  "royal.jpg": {
+    "author": "charlesdeluvio",
+    "page": "https://unsplash.com/photos/QkaUHKGTuSk",
+    "image": "https://images.unsplash.com/photo-1511191091785-be603c1a338e?w=1000&q=80"
+  },
+  "apex.jpg": {
+    "author": "Palak Pitroda",
+    "page": "https://unsplash.com/photos/R3S6YdeHA6A",
+    "image": "https://images.unsplash.com/photo-1775993167284-8e6a6e56ab69?w=1000&q=80"
+  },
+  "velocity.jpg": "https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?w=1000&q=85"
+}

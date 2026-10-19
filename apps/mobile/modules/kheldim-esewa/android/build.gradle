@@ -1,0 +1,27 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.kheldim'
+version = '1.0.0'
+
+// A Maven artifact lets the app consume the vendor AAR transitively.
+def esewaRepository = file('repository')
+rootProject.allprojects {
+  repositories { maven { url esewaRepository.toURI() } }
+}
+
+android {
+  namespace 'expo.modules.kheldimesewa'
+  defaultConfig { versionCode 1; versionName '1.0.0' }
+}
+
+dependencies {
+  implementation 'com.kheldim.vendor:esewa-sdk:2.3.0'
+  implementation 'com.google.android.material:material:1.12.0'
+  implementation 'androidx.appcompat:appcompat:1.7.1'
+  implementation 'androidx.cardview:cardview:1.0.0'
+  implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+  implementation 'com.squareup.okhttp3:logging-interceptor:4.12.0'
+}
