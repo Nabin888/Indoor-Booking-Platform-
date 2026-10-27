@@ -19,6 +19,7 @@ import {
 } from '../../src/components/ui';
 import { gateway } from '../../src/lib/gateway';
 import { useApp } from '../../src/lib/state';
+import { SportIcon } from '../../src/components/SportIcon';
 export default function Community() {
   const user = useApp((s) => s.user);
   const [requested, setRequested] = useState<string[]>([]);
@@ -171,16 +172,7 @@ export default function Community() {
           <Card key={m.id} style={{ gap: 16 }}>
             <Row style={{ alignItems: 'flex-start' }}>
               <View style={{ backgroundColor: c.bluePale, padding: 10, borderRadius: 12 }}>
-                <Icon
-                  name={
-                    m.sportId === 'cricket'
-                      ? 'baseball-outline'
-                      : m.sportId === 'badminton'
-                        ? 'tennisball-outline'
-                        : 'football-outline'
-                  }
-                  color={c.green}
-                />
+                <SportIcon sportId={m.sportId} />
               </View>
               <View style={{ flex: 1, gap: 5 }}>
                 <Text weight="bold" style={{ fontSize: 18 }}>

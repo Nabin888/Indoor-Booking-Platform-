@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { dateAfter, dateLabel, timeLabel, money, type Sport, type Venue } from '@kheldim/domain';
-import { playSpot as p } from '@kheldim/design-tokens';
+import { playSpotHome as p } from '@kheldim/design-tokens';
 import { gateway } from '../lib/gateway';
 import { ChoiceSheet } from './ChoiceSheet';
-import { PlaySpotIcon, PlaySpotText as Label, usePlaySpotScale } from './PlaySpotPrimitives';
-import type { PlaySpotAsset } from '../lib/playspot';
+import { SportIcon } from './SportIcon';
+import { PlaySpotIcon } from './PlaySpotPrimitives';
+import { Icon, Text } from './ui';
+
 export function QuickBook({
   sports,
   venues,
@@ -19,8 +21,8 @@ export function QuickBook({
   sport: string;
   onSport: (id: string) => void;
 }) {
-  const scale = usePlaySpotScale();
-  const u = (n: number) => n * scale;
+  const { fontScale } = useWindowDimensions();
+  const largeText = fontScale > 1.2;
   const [venueId, setVenue] = useState('baneshwor-recreation');
   const [date, setDate] = useState(dateAfter(0));
   const [slotId, setSlot] = useState('');
@@ -71,119 +73,94 @@ export function QuickBook({
       setSlot('');
     } else setSlot(id);
   };
-  const field = (name: string, value: string, kind: typeof sheet, icon?: PlaySpotAsset) => (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={name}
-      onPress={() => setSheet(kind)}
-      hitSlop={4}
-      style={{
-        height: u(kind === 'venue' ? 66 : kind === 'time' ? 54 : 56),
-        borderRadius: u(14),
-        backgroundColor: p.white,
-        borderWidth: u(1),
-        borderColor: p.line,
-        padding: u(14),
-        flexDirection: 'row',
-        alignItems: 'flex-start',
-        gap: u(10),
-      }}
-    >
-      {icon && <PlaySpotIcon name={icon} size={26} scale={scale} />}
-      <Label scale={scale} size={19} style={{ flex: 1 }} numberOfLines={3}>
-        {value}
-        {kind !== 'venue' ? '  ⌄' : ''}
-      </Label>
-    </Pressable>
-  );
+  const selectedDate = new Date(`${date}T12:00:00+05:45`);
+  const shortDate = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kathmandu',
+    day: 'numeric',
+    month: 'short',
+  }).format(selectedDate);
+  const weekday = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kathmandu',
+    weekday: 'short',
+  }).format(selectedDate);
+  const dateTitle = `${date === dateAfter(0) ? 'Today' : weekday}, ${shortDate}`;
   return (
-    <View
-      testID="quick-book"
-      style={{
-        height: u(403),
-        padding: u(16),
-        backgroundColor: p.pale,
-        borderRadius: u(20),
-        gap: u(16),
-      }}
-    >
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(14) }}>
-        <Label scale={scale} size={34} weight="bold">
-          Quick Book
-        </Label>
-        <Label scale={scale} size={18}>
-          Book your slot in just 2 taps
-        </Label>
-      </View>
-      <View style={{ flexDirection: 'row', gap: u(14), flex: 1, alignItems: 'flex-start' }}>
-        {['Sport', 'Venue', 'Date & Time'].map((label, i) => (
-          <View
-            key={label}
-            style={{
-              flex: i === 1 ? 240 : i === 0 ? 266 : 262,
-              height: u(i === 0 ? 222 : i === 1 ? 232 : 226),
-              minWidth: 0,
-              backgroundColor: p.white,
-              borderRadius: u(16),
-              padding: u(14),
-              gap: u(16),
-            }}
-          >
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: u(14) }}>
-              <View
-                style={{
-                  width: u(42),
-                  height: u(56),
-                  borderRadius: u(14),
-                  backgroundColor: p.lime,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Label scale={scale} size={22}>
-                  {i + 1}
-                </Label>
-              </View>
-              <Label scale={scale} size={20} weight="bold" style={{ flex: 1 }} numberOfLines={1}>
-                {label}
-              </Label>
-            </View>
-            {i === 0 ? (
-              field(
-                'Choose sport',
-                sports.find((s) => s.id === sport)?.name ?? 'Futsal',
-                'sport',
-                'smallBall',
-              )
-            ) : i === 1 ? (
-              field('Choose venue', venue?.name ?? 'Choose venue', 'venue', 'court')
-            ) : (
-              <View style={{ gap: u(16) }}>
-                {field(
-                  'Choose date',
-                  date === dateAfter(0)
-                    ? `Today, ${dateLabel(date).split(', ')[1]}`
-                    : dateLabel(date),
-                  'date',
-                  'calendar',
-                )}
-                {field(
-                  'Choose time',
-                  selectedSlot
-                    ? `◷  ${timeLabel(selectedSlot.startsAt)}`
-                    : slots.isPending
-                      ? 'Loading…'
-                      : 'See times',
-                  'time',
-                )}
-              </View>
-            )}
+    <View testID="quick-book" style={styles.card}>
+      <Text weight="bold" style={styles.title}>
+        Quick Book
+      </Text>
+      <View style={[styles.row, largeText && styles.stacked]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Choose sport"
+          onPress={() => setSheet('sport')}
+          style={[styles.field, largeText && styles.wideField]}
+        >
+          <SportIcon sportId={sport} size={25} />
+          <View style={styles.fieldCopy}>
+            <Text style={styles.fieldLabel}>Sport</Text>
+            <Text weight="bold" style={styles.fieldText} numberOfLines={2}>
+              {sports.find((s) => s.id === sport)?.name ?? 'Futsal'}
+            </Text>
           </View>
-        ))}
+          <Icon name="chevron-down" size={12} color={p.ink} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Choose venue"
+          onPress={() => setSheet('venue')}
+          style={[styles.field, styles.arenaField, largeText && styles.wideField]}
+        >
+          <PlaySpotIcon name="court" size={20} scale={1} />
+          <View style={styles.fieldCopy}>
+            <Text style={styles.fieldLabel}>Arenas</Text>
+            <Text weight="bold" style={styles.venueText} numberOfLines={2}>
+              {venue?.name ?? 'Choose venue'}
+            </Text>
+          </View>
+          <Icon name="chevron-down" size={12} color={p.ink} />
+        </Pressable>
+      </View>
+      <View style={[styles.row, largeText && styles.stacked]}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Choose date"
+          onPress={() => setSheet('date')}
+          style={[styles.field, largeText && styles.wideField]}
+        >
+          <Icon name="calendar-outline" size={26} color={p.ink} />
+          <View style={styles.fieldCopy}>
+            <Text style={styles.fieldLabel}>Date</Text>
+            <Text weight="bold" style={styles.dateText}>
+              {dateTitle}
+            </Text>
+          </View>
+          <Icon name="chevron-down" size={12} color={p.ink} />
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Choose time"
+          onPress={() => setSheet('time')}
+          style={[styles.field, largeText && styles.wideField]}
+        >
+          <Icon name="time-outline" size={28} color={p.ink} />
+          <View style={styles.fieldCopy}>
+            <Text style={styles.fieldLabel}>Time</Text>
+            <Text weight="bold" style={styles.fieldText}>
+              {selectedSlot
+                ? timeLabel(selectedSlot.startsAt)
+                : slots.isPending
+                  ? 'Loading…'
+                  : 'Choose time'}
+            </Text>
+          </View>
+          <Icon name="chevron-down" size={12} color={p.ink} />
+        </Pressable>
       </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Book Now"
+        accessibilityState={{ disabled: !venue }}
         disabled={!venue}
         onPress={() =>
           venue &&
@@ -197,18 +174,12 @@ export function QuickBook({
             },
           })
         }
-        style={{
-          height: u(64),
-          borderRadius: u(14),
-          backgroundColor: p.lime,
-          alignItems: 'center',
-          justifyContent: 'center',
-          opacity: venue ? 1 : 0.45,
-        }}
+        style={[styles.book, !venue && { opacity: 0.45 }]}
       >
-        <Label scale={scale} size={26} weight="bold">
-          Book Now →
-        </Label>
+        <Text weight="bold" style={styles.bookText}>
+          Book Now
+        </Text>
+        <Icon name="arrow-forward" size={23} color={p.ink} />
       </Pressable>
       <ChoiceSheet
         title={
@@ -237,3 +208,41 @@ export function QuickBook({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  card: { padding: 8, backgroundColor: p.pale, borderRadius: 12, gap: 8 },
+  title: { fontSize: 23, lineHeight: 28, letterSpacing: -0.8, color: p.ink },
+  row: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
+  stacked: { flexDirection: 'column' },
+  wideField: { flexBasis: 'auto' },
+  field: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderRadius: 10,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    backgroundColor: p.white,
+    gap: 4,
+  },
+  fieldCopy: { flex: 1, minWidth: 0, gap: 2 },
+  arenaField: { gap: 1 },
+  fieldLabel: { fontSize: 11, lineHeight: 14, color: p.muted },
+  fieldText: { fontSize: 15, lineHeight: 19, color: p.ink },
+  venueText: { fontSize: 12, lineHeight: 16, color: p.ink },
+  dateText: { fontSize: 13, lineHeight: 17, color: p.ink },
+  book: {
+    minHeight: 44,
+    borderRadius: 9,
+    backgroundColor: p.lime,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    gap: 12,
+  },
+  bookText: { fontSize: 18, lineHeight: 24, color: p.ink },
+});

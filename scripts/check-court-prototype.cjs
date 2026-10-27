@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const assert = require('node:assert/strict');
 process.env.PLAYWRIGHT_BROWSERS_PATH = path.resolve('.dist/playwright');
 const { chromium } = require('playwright');
+const previewUrl = process.env.BOOKING_PREVIEW_URL || 'http://localhost:8081';
 (async () => {
   fs.mkdirSync('.dist/screenshots', { recursive: true });
   const browser = await chromium.launch({ headless: true });
@@ -26,7 +27,7 @@ const { chromium } = require('playwright');
   const screenshot = (name) =>
     page.screenshot({ path: `.dist/screenshots/court-${name}.png`, animations: 'disabled' });
   const open = async () => {
-    await page.goto('http://localhost:8081/venue/royal-futsal', { timeout: 120000 });
+    await page.goto(`${previewUrl}/venue/royal-futsal`, { timeout: 120000 });
     await page.getByText('Royal Futsal Arena', { exact: true }).waitFor({ timeout: 120000 });
   };
   const totals = async (court, gear, total, advance, remaining) => {
@@ -162,10 +163,32 @@ const { chromium } = require('playwright');
     assert.equal(await id('selected-date').textContent(), 'Tue, 27 Oct');
     assert.match(await id('selection-notice').textContent(), /Removed 8–9 AM/);
     await id('prototype-checkout').click();
-    assert.match(
-      await id('checkout-status').textContent(),
-      /Preview only; no booking or payment made/,
-    );
+    assert.match(await id('checkout-status').textContent(), /Checkout setup required/);
+    await id('checkout-requirement-dialog').waitFor();
+    await page.getByText('Sandbox checkout is not connected', { exact: true }).waitFor();
+    await page
+      .getByText('No payment has been started and this court is not reserved.', { exact: true })
+      .waitFor();
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+    ]) {
+      await page.setViewportSize({ width, height });
+      const back = page.getByRole('button', { name: 'Back to booking', exact: true });
+      await back.scrollIntoViewIfNeeded();
+      const box = await back.boundingBox();
+      assert(
+        box && box.height >= 44 && box.y >= 0 && box.y + box.height <= height,
+        'Checkout dialog action stays reachable',
+      );
+      assert(
+        await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+        'No dialog overflow',
+      );
+    }
+    await screenshot('checkout-setup-dialog');
+    await page.getByRole('button', { name: 'Back to booking', exact: true }).click();
+    await id('checkout-requirement-dialog').waitFor({ state: 'hidden' });
     assert.match(page.url(), /\/venue\/royal-futsal/);
     assert.equal(
       await page.evaluate(() => localStorage.getItem('kheldim.demo.bookings.v1')),
@@ -199,7 +222,7 @@ const { chromium } = require('playwright');
     await visibleFooter();
     await screenshot('larger-text');
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('http://localhost:8081/venue/royal-futsal');
+    await page.goto(`${previewUrl}/venue/royal-futsal`);
     await page.clock.setFixedTime(new Date('2026-10-26T00:45:00Z')); // 6:30 AM
     await page.reload();
     await page.getByText('Royal Futsal Arena', { exact: true }).waitFor();

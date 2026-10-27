@@ -22,15 +22,18 @@ import {
 } from '@kheldim/domain/fixtures';
 import { sessionStorage } from './session';
 import { useApp } from './state';
+import { resolveApiBase } from './api-base';
+import { devServerUrl } from './dev-server';
 export const DEMO =
   process.env.EXPO_PUBLIC_DEMO_MODE === 'true' ||
   (__DEV__ && process.env.EXPO_PUBLIC_DEMO_MODE !== 'false');
-const API = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:3001/api/v1';
+const API = resolveApiBase(process.env.EXPO_PUBLIC_API_URL, __DEV__, devServerUrl());
 let refreshing: Promise<Session> | null = null;
 export class ApiError extends Error {
   constructor(
     message: string,
     public status = 0,
+    public retryAfterSeconds?: number,
   ) {
     super(message);
   }
@@ -77,7 +80,8 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
     return request(path, init, false);
   }
   const body = (await response.json()) as ApiEnvelope<T>;
-  if (!body.success) throw new ApiError(body.error.message, response.status);
+  if (!body.success)
+    throw new ApiError(body.error.message, response.status, body.error.retryAfterSeconds);
   if (!response.ok) throw new ApiError('Request failed. Please try again.', response.status);
   return body.data;
 }
@@ -127,6 +131,28 @@ function venue(id: string) {
 }
 const demoSlots = new Map<string, Slot>();
 export const gateway = {
+  registerPushDevice(data: {
+    installationId: string;
+    installationSecret: string;
+    platform: 'android' | 'ios';
+    token: string;
+  }) {
+    if (DEMO) return Promise.resolve({ id: '', platform: data.platform, active: false });
+    return request<{ id: string; platform: string; active: boolean }>('/notifications/devices', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  },
+  revokePushDevice(data: { installationId: string; installationSecret: string }) {
+    return DEMO
+      ? Promise.resolve(null)
+      : request('/notifications/devices', { method: 'DELETE', body: JSON.stringify(data) });
+  },
+  testPushNotification() {
+    if (!__DEV__ || DEMO)
+      return Promise.reject(new ApiError('Push testing is unavailable in this build.'));
+    return request('/notifications/devices/test', { method: 'POST', body: '{}' });
+  },
   config: (): Promise<{
     commissionBps: number;
     advanceBps: number;
@@ -270,8 +296,8 @@ export const gateway = {
   },
   async sendOtp(phone: string) {
     return DEMO
-      ? { expiresIn: 300, developmentCode: '123456' }
-      : request<{ expiresIn: number; developmentCode?: string }>('/auth/otp/send', {
+      ? { expiresIn: 300, resendAfter: 60 }
+      : request<{ expiresIn: number; resendAfter: number }>('/auth/otp/send', {
           method: 'POST',
           body: JSON.stringify({ phone }),
         });

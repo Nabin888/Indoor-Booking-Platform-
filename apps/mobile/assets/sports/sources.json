@@ -1,0 +1,25 @@
+{
+  "notes": "User-selected sport artwork packaged as local PNGs. Futsal and basketball use the replacement attachments without image alterations; other assets are packaged at 144px. Original artwork and transparency are retained; no runtime downloads are required.",
+  "assets": {
+    "futsal.png": {
+      "source": "User attachment caa6ab36-f97a-49cd-b0ad-c3af344ffdab/image-1.png"
+    },
+    "badminton.png": {
+      "source": "User Downloads: badminton-racket-and-shuttlecock-icon-3d-rendering-illustration-png.webp"
+    },
+    "basketball.png": {
+      "source": "User attachment caa6ab36-f97a-49cd-b0ad-c3af344ffdab/image-2.png"
+    },
+    "table-tennis.png": {
+      "source": "User Downloads: image-UcSgZS5oyahKJH55gWWtSHONqmkJvl.avif"
+    },
+    "cricket.png": {
+      "source": "User Downloads: 3d-cricket-bat-ball-and-stumps-icon-for-sports-equipment-and-match-concept-isolated-on-transparent-background-png.webp"
+    },
+    "snooker.png": {
+      "source": "https://www.flaticon.com/free-icon/snooker_3425948",
+      "image": "https://cdn-icons-png.flaticon.com/512/3425/3425948.png",
+      "attribution": "Snooker icon created by max.icons - Flaticon. Matches the user-provided reference."
+    }
+  }
+}

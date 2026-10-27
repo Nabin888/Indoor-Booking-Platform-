@@ -15,6 +15,10 @@ import { OwnerController } from './owner';
 import { ReminderWorker } from './notifications';
 import { TeamsController } from './teams';
 import { sdkVerificationReady } from './esewa-sdk';
+import { FirebasePushSender, PushController, PushService } from './push';
+import { NestSmsService } from './nestsms';
+import { SmsReminderWorker } from './sms-reminders';
+import { SmsDeliveryWorker } from './sms-delivery';
 @Controller()
 class HealthController {
   @Public() @Get('health') health() {
@@ -51,6 +55,7 @@ class HealthController {
     CommunityController,
     OwnerController,
     TeamsController,
+    PushController,
   ],
   providers: [
     Database,
@@ -61,6 +66,11 @@ class HealthController {
     PaymentService,
     EsewaProvider,
     ReminderWorker,
+    FirebasePushSender,
+    PushService,
+    NestSmsService,
+    SmsReminderWorker,
+    SmsDeliveryWorker,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
   ],

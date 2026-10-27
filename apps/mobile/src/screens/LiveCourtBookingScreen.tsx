@@ -30,6 +30,8 @@ import { venueSource } from '../lib/images';
 import { bookingDateLabel, formatNpr, groupedTimeRanges, slotRange } from '../lib/court-prototype';
 import { useEsewaPayment } from '../lib/use-esewa-payment';
 import { bookingTimeSummary, confirmedDuration } from '../lib/booking-confirmation';
+import { esewaCheckoutRequirement } from '../lib/esewa-requirement';
+import { CheckoutRequirementDialog } from '../components/CheckoutRequirementDialog';
 const hourFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kathmandu',
   hour: '2-digit',
@@ -67,6 +69,8 @@ export default function LiveCourtBookingScreen({
   const [notice, setNotice] = useState(''),
     [reviewOpen, setReviewOpen] = useState(false);
   const [reservation, setReservation] = useState<Booking | null>(null);
+  const [checkoutRequirement, setCheckoutRequirement] =
+    useState<ReturnType<typeof esewaCheckoutRequirement>>(null);
   const [now, setNow] = useState(Date.now());
   const [focusedControl, setFocusedControl] = useState<string | null>(null);
   const key = useRef<{ fingerprint: string; value: string } | null>(null);
@@ -176,6 +180,11 @@ export default function LiveCourtBookingScreen({
   });
   const review = () => {
     if (!canBook) return;
+    const requirement = simulation ? null : esewaCheckoutRequirement();
+    if (requirement) {
+      setCheckoutRequirement(requirement);
+      return;
+    }
     const fingerprint = JSON.stringify({ ids: selected.map((s) => s.id).sort(), equipment });
     if (key.current?.fingerprint !== fingerprint)
       key.current = { fingerprint, value: Crypto.randomUUID() };
@@ -509,6 +518,23 @@ export default function LiveCourtBookingScreen({
             }));
         }}
         onClose={() => setSizeItem(null)}
+      />
+      <CheckoutRequirementDialog
+        visible={!!checkoutRequirement}
+        onClose={() => setCheckoutRequirement(null)}
+        requirement={checkoutRequirement ?? { title: '', message: '' }}
+        advancePercent={(config.data?.advanceBps ?? 800) / 100}
+        details={[
+          venue.data?.name ?? 'Venue',
+          court?.name ?? 'Court',
+          bookingDateLabel(date),
+          `${groupedTimeRanges(selected.map(hourOf))} · ${selected.length} ${selected.length === 1 ? 'hour' : 'hours'}`,
+        ]}
+        court={courtTotal}
+        gear={gearTotal}
+        total={totals.total}
+        advance={totals.advance}
+        remaining={totals.remaining}
       />
       <Modal
         transparent

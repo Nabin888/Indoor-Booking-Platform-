@@ -21,6 +21,7 @@ import { Database, ok } from './core';
 import { type AuthRequest } from './auth';
 import { BookingService, bookingDto, bookingInclude, fingerprint, qrToken } from './bookings';
 import { CatalogService } from './catalog';
+import { enqueuePush } from './push-events';
 @ApiTags('Venue owner')
 @ApiBearerAuth()
 @Controller('owner')
@@ -97,6 +98,7 @@ export class OwnerController {
         where: { id: booking.id },
         data: {
           status: 'CONFIRMED',
+          confirmedAt: new Date(),
           advance: booking.total,
           remaining: 0,
           qrHash: fingerprint(qrToken(booking.id)),
@@ -113,13 +115,13 @@ export class OwnerController {
       await tx.auditEvent.create({
         data: { actorId: req.user.id, action: 'owner.cash_booking_recorded', entityId: booking.id },
       });
-      await tx.notification.create({
-        data: {
-          userId: customer.id,
-          title: 'Your court is booked!',
-          body: `${booking.venue.name} · ${booking.code}`,
-          reference: `confirmed:${booking.id}`,
-        },
+      await enqueuePush(tx, {
+        userId: customer.id,
+        title: 'Your court is booked!',
+        body: 'The venue has confirmed your booking. Open Keldim for your pass.',
+        reference: `confirmed:${booking.id}`,
+        type: 'booking_confirmed',
+        targetId: booking.id,
       });
       return confirmed;
     });

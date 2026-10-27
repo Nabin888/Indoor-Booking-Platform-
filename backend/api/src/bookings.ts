@@ -27,6 +27,7 @@ import {
 import { Database, REDIS, ok, secret } from './core';
 import { type AuthRequest } from './auth';
 import { CatalogService } from './catalog';
+import { enqueuePush } from './push-events';
 export const qrToken = (id: string) =>
   createHmac('sha256', secret('QR_SECRET')).update(`booking:${id}`).digest('base64url');
 export const fingerprint = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -271,6 +272,17 @@ export class BookingService {
       await tx.bookingHour.updateMany({ where: { bookingId: id }, data: { slotId: null } });
       await tx.auditEvent.create({
         data: { actorId: userId, action: 'booking.cancelled', entityId: id },
+      });
+      await enqueuePush(tx, {
+        userId: row.userId,
+        reference: `cancelled:${id}`,
+        type: 'booking_cancelled',
+        targetId: id,
+        title: 'Booking cancelled',
+        body:
+          updated.status === 'REFUND_PENDING'
+            ? 'Your booking was cancelled. Open Keldim to review the refund status.'
+            : 'Your reservation was cancelled. Open Keldim for details.',
       });
       return bookingDto(updated);
     });

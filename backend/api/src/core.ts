@@ -35,6 +35,8 @@ export function settings() {
     throw new Error('DATABASE_URL and REDIS_URL are required');
   if (!['development', 'esewa'].includes(process.env.PAYMENT_MODE ?? ''))
     throw new Error('PAYMENT_MODE must be development or esewa');
+  if (!['development', 'nestsms'].includes(process.env.SMS_MODE ?? 'development'))
+    throw new Error('SMS_MODE must be development or nestsms');
   if (process.env.PAYMENT_MODE === 'esewa') {
     if (process.env.ESEWA_ENV === 'production' && process.env.ESEWA_SDK_CLIENT_ID) {
       if (
@@ -90,8 +92,8 @@ export function settings() {
   if (
     production() &&
     (!process.env.ESEWA_SECRET ||
-      !process.env.SMS_GATEWAY_URL ||
-      !process.env.SMS_GATEWAY_TOKEN ||
+      process.env.SMS_MODE !== 'nestsms' ||
+      !process.env.NESTSMS_API_KEY ||
       process.env.ESEWA_ENV !== 'production' ||
       !process.env.PUBLIC_API_URL?.startsWith('https://'))
   )
@@ -133,11 +135,26 @@ export class ApiErrors implements ExceptionFilter {
           : 'Something went wrong. Please try again.';
     if (status >= 500)
       console.error('API operation failed', error instanceof Error ? error.name : 'Unknown error');
+    const details = error instanceof HttpException ? error.getResponse() : null;
+    const retry =
+      details && typeof details === 'object' && 'retryAfterSeconds' in details
+        ? details.retryAfterSeconds
+        : undefined;
+    const retryAfterSeconds =
+      status === 429 &&
+      typeof retry === 'number' &&
+      Number.isInteger(retry) &&
+      retry > 0 &&
+      retry <= 86400
+        ? retry
+        : undefined;
+    if (retryAfterSeconds) res.setHeader('Retry-After', String(retryAfterSeconds));
     res.status(status).json({
       success: false,
       error: {
         code: status === 409 ? 'CONFLICT' : status === 400 ? 'VALIDATION' : String(status),
         message,
+        ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       },
     });
   }

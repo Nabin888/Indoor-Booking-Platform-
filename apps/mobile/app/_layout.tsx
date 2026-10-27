@@ -10,6 +10,7 @@ import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '@kheldim/design-tokens';
 import { useApp } from '../src/lib/state';
+import { PushProvider } from '../src/notifications/PushProvider';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 60000, retry: 1, refetchOnWindowFocus: true },
@@ -48,13 +49,15 @@ export default function Layout() {
               width: '100%',
               maxWidth:
                 Platform.OS === 'web'
-                  ? pathname.startsWith('/owner')
-                    ? 1440
-                    : pathname.startsWith('/venue/')
-                      ? 1120
-                      : pathname.startsWith('/booking/') || pathname === '/booking-preview'
-                        ? 760
-                        : 390
+                  ? pathname === '/'
+                    ? 960
+                    : pathname.startsWith('/owner')
+                      ? 1440
+                      : pathname.startsWith('/venue/')
+                        ? 1120
+                        : pathname.startsWith('/booking/') || pathname === '/booking-preview'
+                          ? 760
+                          : 390
                   : undefined,
               alignSelf: 'center',
               backgroundColor: colors.bg,
@@ -67,16 +70,18 @@ export default function Layout() {
                 <ActivityIndicator color={colors.green} />
               </View>
             ) : (
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.bg },
-                  animation: 'slide_from_right',
-                }}
-              >
-                <Stack.Screen name="(tabs)" />
-                <Stack.Screen name="login" options={{ presentation: 'modal' }} />
-              </Stack>
+              <PushProvider>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.bg },
+                    animation: 'slide_from_right',
+                  }}
+                >
+                  <Stack.Screen name="(tabs)" />
+                  <Stack.Screen name="login" options={{ presentation: 'modal' }} />
+                </Stack>
+              </PushProvider>
             )}
           </View>
         </View>

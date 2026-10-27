@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -17,7 +17,7 @@ import {
   Text,
   s,
 } from '../src/components/ui';
-import { DEMO, gateway } from '../src/lib/gateway';
+import { ApiError, DEMO, gateway } from '../src/lib/gateway';
 import { useApp } from '../src/lib/state';
 export default function Login() {
   const [register, setRegister] = useState(false);
@@ -28,16 +28,36 @@ export default function Login() {
   const [sent, setSent] = useState(false);
   const [agreed, agree] = useState(false);
   const [formError, setError] = useState('');
-  const [devCode, setDevCode] = useState('');
+  const [resendAt, setResendAt] = useState(0);
+  const [expiresAt, setExpiresAt] = useState(0);
+  const [now, setNow] = useState(Date.now());
   const setSession = useApp((s) => s.setSession);
   const draft = useApp((s) => s.draft);
   const client = useQueryClient();
   const fullPhone = `+977${phone}`;
+  const resendSeconds = Math.max(0, Math.ceil((resendAt - now) / 1000));
+  const expired = sent && expiresAt > 0 && expiresAt <= now;
+  useEffect(() => {
+    if (!sent && resendAt <= Date.now()) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [sent, resendAt]);
   const send = useMutation({
     mutationFn: () => gateway.sendOtp(fullPhone),
     onSuccess: (data) => {
       setSent(true);
-      setDevCode(data.developmentCode ?? '');
+      setCode('');
+      setNow(Date.now());
+      setResendAt(Date.now() + data.resendAfter * 1000);
+      setExpiresAt(Date.now() + data.expiresIn * 1000);
+      setError('');
+      verify.reset();
+    },
+    onError: (error) => {
+      if (error instanceof ApiError && [0, 429, 503].includes(error.status)) {
+        setNow(Date.now());
+        setResendAt(Date.now() + (error.retryAfterSeconds ?? 60) * 1000);
+      }
     },
   });
   const verify = useMutation({
@@ -136,7 +156,7 @@ export default function Login() {
             </Text>
             <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center' }}>
               {sent
-                ? `We sent a verification code to ${fullPhone}`
+                ? `Enter the verification code for ${fullPhone}`
                 : register
                   ? 'Join Kheldim and get ready to play.'
                   : 'Sign in to play or manage your turf.'}
@@ -184,7 +204,15 @@ export default function Login() {
                   accessibilityLabel="Mobile number"
                   placeholder="98XXXXXXXX"
                   value={phone}
-                  onChangeText={(text) => setPhone(text.replace(/\D/g, '').slice(0, 10))}
+                  onChangeText={(text) => {
+                    const digits = text.replace(/\D/g, '');
+                    setPhone((digits.startsWith('977') ? digits.slice(3) : digits).slice(0, 10));
+                    setResendAt(0);
+                    setExpiresAt(0);
+                    send.reset();
+                    setError('');
+                  }}
+                  editable={!send.isPending}
                   keyboardType="phone-pad"
                   autoComplete="tel-national"
                   containerStyle={{ flex: 1 }}
@@ -202,6 +230,7 @@ export default function Login() {
               autoComplete="sms-otp"
               textContentType="oneTimeCode"
               maxLength={6}
+              editable={!verify.isPending && !send.isPending}
               style={{ fontSize: 26, letterSpacing: 10, textAlign: 'center' }}
             />
           )}
@@ -218,7 +247,7 @@ export default function Login() {
               </Text>
             </Pressable>
           )}
-          {Boolean(devCode) && <Badge tone="blue">Development verification code: {devCode}</Badge>}
+          {DEMO && sent && <Badge tone="blue">Demo only · use 123456. No SMS is sent.</Badge>}
           <ErrorText error={formError || send.error || verify.error} />
           <Button
             title={sent ? 'Verify & continue' : register ? 'Create Account' : 'Get OTP'}
@@ -226,21 +255,57 @@ export default function Login() {
             icon="arrow-forward"
             onPress={submit}
             loading={send.isPending || verify.isPending}
+            disabled={!sent && resendSeconds > 0}
           />
           <Text style={{ color: c.muted, fontSize: 10, textAlign: 'center', marginTop: -8 }}>
             {sent
-              ? 'Your verification code expires in five minutes.'
+              ? expired
+                ? 'This code has expired. Request another code below.'
+                : 'Codes expire after five minutes. Requesting another code replaces the previous one.'
               : "We'll send a verification code to your mobile number."}
           </Text>
-          {sent && (
+          {!sent && resendSeconds > 0 && (
+            <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center' }}>
+              Request another code in {resendSeconds}s.
+            </Text>
+          )}
+          {!sent && send.error instanceof ApiError && [0, 429, 503].includes(send.error.status) && (
             <Button
-              title="Change mobile number"
+              title="Enter a code I received"
               variant="ghost"
               onPress={() => {
-                setSent(false);
-                setCode('');
+                setSent(true);
+                setExpiresAt(0);
+                send.reset();
               }}
             />
+          )}
+          {sent && (
+            <>
+              <Button
+                title={
+                  resendSeconds > 0
+                    ? `Resend code in ${resendSeconds}s`
+                    : 'Resend verification code'
+                }
+                variant="ghost"
+                disabled={resendSeconds > 0 || verify.isPending}
+                loading={send.isPending}
+                onPress={() => send.mutate()}
+              />
+              <Button
+                title="Change mobile number"
+                variant="ghost"
+                disabled={send.isPending || verify.isPending}
+                onPress={() => {
+                  setSent(false);
+                  setCode('');
+                  setError('');
+                  send.reset();
+                  verify.reset();
+                }}
+              />
+            </>
           )}
         </View>
         {!sent && (

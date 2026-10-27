@@ -100,10 +100,23 @@ export type Product = {
 };
 export type PaymentIntent = { bookingId: string; checkoutUrl: string };
 export type ApiEnvelope<T> =
-  { success: true; data: T } | { success: false; error: { code: string; message: string } };
-export const phoneSchema = z
-  .string()
-  .regex(/^\+9779[78]\d{8}$/, 'Enter a valid Nepal mobile number');
+  | { success: true; data: T }
+  | { success: false; error: { code: string; message: string; retryAfterSeconds?: number } };
+/** Store Nepal mobile numbers in E.164; accept the provider's local 97/98 formats. */
+export function normalizeNepalPhone(value: string): string {
+  const phone = value.trim();
+  const local = phone.startsWith('+977') ? phone.slice(4) : phone;
+  if (!/^9[78]\d{8}$/.test(local)) throw new Error('Enter a valid Nepal mobile number');
+  return `+977${local}`;
+}
+export const phoneSchema = z.string().transform((value, ctx) => {
+  try {
+    return normalizeNepalPhone(value);
+  } catch {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'Enter a valid Nepal mobile number' });
+    return z.NEVER;
+  }
+});
 export const otpRequestSchema = z.object({ phone: phoneSchema });
 export const otpVerifySchema = z.object({
   phone: phoneSchema,

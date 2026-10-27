@@ -19,6 +19,8 @@ import { Card, Icon, Row, State, Text } from '../components/ui';
 import { ChoiceSheet } from '../components/ChoiceSheet';
 import { gateway, DEMO } from '../lib/gateway';
 import LiveCourtBookingScreen from './LiveCourtBookingScreen';
+import { CheckoutRequirementDialog } from '../components/CheckoutRequirementDialog';
+import { esewaCheckoutRequirement } from '../lib/esewa-requirement';
 import { venueSource } from '../lib/images';
 import {
   COURTS,
@@ -117,6 +119,7 @@ function CourtBookingPrototype({
   const [dateOpen, setDateOpen] = useState(false);
   const [gearOpen, setGearOpen] = useState(false);
   const [previewed, setPreviewed] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
   const venue = useQuery({ queryKey: ['venue', venueId], queryFn: () => gateway.venue(venueId) });
   useEffect(() => {
     const timer = setInterval(() => {
@@ -275,7 +278,10 @@ function CourtBookingPrototype({
         label={`Confirm & Pay ${formatNpr(totals.advance)}`}
         disabled={!valid}
         onPress={() => {
-          if (valid) setPreviewed(true);
+          if (valid) {
+            setPreviewed(true);
+            setCheckoutOpen(true);
+          }
         }}
         style={[styles.checkout, !valid && { opacity: 0.5 }]}
       >
@@ -292,8 +298,8 @@ function CourtBookingPrototype({
           style={[styles.caption, { textAlign: 'center', color: green, flexShrink: 1 }]}
         >
           {previewed
-            ? 'eSewa · Preview only; no booking or payment made.'
-            : 'eSewa · Pay 8% now, rest at the venue.'}
+            ? 'Checkout setup required · Review the dialog to continue.'
+            : 'Design preview · eSewa checkout requires sandbox setup.'}
         </Text>
       </Row>
     </SafeAreaView>
@@ -535,6 +541,28 @@ function CourtBookingPrototype({
         </View>
         {payment}
       </View>
+      <CheckoutRequirementDialog
+        visible={checkoutOpen}
+        onClose={() => setCheckoutOpen(false)}
+        requirement={
+          esewaCheckoutRequirement() ?? {
+            title: 'Sandbox checkout is not connected',
+            message:
+              'This is the design preview. Open the API-connected Kheldim app to reserve your selected hours and test eSewa payment.',
+          }
+        }
+        details={[
+          venue.data?.name ?? 'Venue',
+          `${court.name} · ${court.format}`,
+          bookingDateLabel(state.date, now),
+          `${groupedTimeRanges(selected.map((s) => s.hour))} · ${durationLabel(minutes)}`,
+        ]}
+        court={totals.court}
+        gear={totals.gear}
+        total={totals.total}
+        advance={totals.advance}
+        remaining={totals.remaining}
+      />
       <ChoiceSheet
         title="Choose booking date"
         visible={dateOpen}

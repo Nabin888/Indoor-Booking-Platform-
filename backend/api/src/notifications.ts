@@ -3,6 +3,24 @@ import { Queue, Worker } from 'bullmq';
 import { Database } from './core';
 import { PaymentService } from './payments';
 import { expireHolds } from './catalog';
+import { enqueuePush } from './push-events';
+export async function enqueueBookingReminder(db: Database, bookingId: string) {
+  return db.$transaction(async (tx) => {
+    // Serialize with cancellation. Delayed jobs must not announce a cancelled
+    // booking or a game that has already started.
+    await tx.$queryRaw`SELECT id FROM "Booking" WHERE id=${bookingId}::uuid FOR UPDATE`;
+    const b = await tx.booking.findUnique({ where: { id: bookingId } });
+    if (!b || b.status !== 'CONFIRMED' || b.startsAt <= new Date()) return;
+    await enqueuePush(tx, {
+      userId: b.userId,
+      reference: `reminder:${b.id}`,
+      type: 'booking_reminder',
+      targetId: b.id,
+      title: 'Your game starts soon',
+      body: 'Your booked court time is coming up. Open Keldim for the details.',
+    });
+  });
+}
 /** Reconciles confirmed bookings into idempotent delayed jobs. Database is the durable outbox. */
 @Injectable()
 export class ReminderWorker implements OnModuleInit, OnModuleDestroy {
@@ -26,23 +44,7 @@ export class ReminderWorker implements OnModuleInit, OnModuleDestroy {
     this.queue = new Queue('booking-reminders', { connection });
     this.worker = new Worker(
       'booking-reminders',
-      async (job) => {
-        const b = await this.db.booking.findUnique({
-          where: { id: job.data.bookingId },
-          include: { venue: true },
-        });
-        if (!b || b.status !== 'CONFIRMED') return;
-        await this.db.notification.upsert({
-          where: { reference: `reminder:${b.id}` },
-          update: {},
-          create: {
-            userId: b.userId,
-            reference: `reminder:${b.id}`,
-            title: 'Your game starts in an hour',
-            body: `${b.venue.name} · ${b.courtName}`,
-          },
-        });
-      },
+      (job) => enqueueBookingReminder(this.db, job.data.bookingId),
       { connection, concurrency: 4 },
     );
     this.worker.on('error', () => console.error('Reminder queue connection failed'));

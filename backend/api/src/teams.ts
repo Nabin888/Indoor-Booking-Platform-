@@ -14,6 +14,7 @@ import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { Database, ok } from './core';
 import { type AuthRequest } from './auth';
+import { enqueuePush } from './push-events';
 @ApiTags('Teams')
 @ApiBearerAuth()
 @Controller('teams')
@@ -104,8 +105,25 @@ export class TeamsController {
       .object({ text: z.string().trim().min(1).max(2000) })
       .strict()
       .parse(body);
-    return ok(
-      await this.db.teamMessage.create({ data: { teamId: id, userId: req.user.id, text } }),
-    );
+    const message = await this.db.$transaction(async (tx) => {
+      const message = await tx.teamMessage.create({
+        data: { teamId: id, userId: req.user.id, text },
+      });
+      const recipients = await tx.teamMember.findMany({
+        where: { teamId: id, userId: { not: req.user.id } },
+        select: { userId: true },
+      });
+      for (const recipient of recipients)
+        await enqueuePush(tx, {
+          userId: recipient.userId,
+          reference: `team-message:${message.id}:${recipient.userId}`,
+          type: 'chat_message',
+          targetId: id,
+          title: 'New team message',
+          body: 'You have a new message in Keldim. Open the app to read it.',
+        });
+      return message;
+    });
+    return ok(message);
   }
 }

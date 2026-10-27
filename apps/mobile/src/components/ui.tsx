@@ -20,6 +20,7 @@ import { colors as c } from '@kheldim/design-tokens';
 import { DEMO } from '../lib/gateway';
 import { useApp } from '../lib/state';
 import Svg, { Path } from 'react-native-svg';
+import { SportIcon, sportGlyphs } from './SportIcon';
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 export function Icon({
   name,
@@ -30,6 +31,8 @@ export function Icon({
   size?: number;
   color?: ColorValue;
 }) {
+  const sportId = sportGlyphs[name];
+  if (sportId) return <SportIcon sportId={sportId} size={size} />;
   return <Ionicons name={name as IconName} size={size} color={color} />;
 }
 export function Text({

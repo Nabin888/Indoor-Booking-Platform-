@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Kheldim",
-    "slug": "kheldim-nepal",
+    "slug": "kheldim-platform",
     "scheme": "kheldim",
     "version": "0.1.0",
     "orientation": "portrait",
@@ -9,10 +9,18 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.kheldim.app",
-      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
-    "android": { "package": "com.kheldim.app" },
-    "web": { "bundler": "metro", "output": "single", "name": "Kheldim · Book. Play. Belong." },
+    "android": {
+      "package": "com.kheldim.app"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "name": "Kheldim · Book. Play. Belong."
+    },
     "plugins": [
       "expo-router",
       "expo-secure-store",
@@ -25,6 +33,15 @@
         }
       ]
     ],
-    "experiments": { "typedRoutes": false }
+    "experiments": {
+      "typedRoutes": false
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "1d0dc4a6-7938-4ab6-81ee-8bb30a9270b5"
+      }
+    },
+    "owner": "stevemusk"
   }
 }

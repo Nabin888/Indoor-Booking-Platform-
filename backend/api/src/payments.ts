@@ -23,6 +23,7 @@ import { Database, ok, production } from './core';
 import { type AuthRequest, Public } from './auth';
 import { BookingService, bookingDto, bookingInclude, fingerprint, qrToken } from './bookings';
 import { sdkConfiguration, sdkVerificationReady, verifySdkTransaction } from './esewa-sdk';
+import { enqueuePush } from './push-events';
 const rupees = (paisa: number) =>
   `${Math.floor(paisa / 100)}.${String(paisa % 100).padStart(2, '0')}`;
 function matchesAmount(value: string | number, expectedPaisa: number) {
@@ -288,15 +289,25 @@ export class PaymentService {
         'REFUND_PENDING'
       ) {
         await tx.bookingHour.updateMany({ where: { bookingId: id }, data: { slotId: null } });
-        return tx.booking.update({
+        const pending = await tx.booking.update({
           where: { id },
           data: { status: 'REFUND_PENDING', slotId: null },
           include: bookingInclude,
         });
+        if (process.env.PAYMENT_MODE !== 'development')
+          await enqueuePush(tx, {
+            userId: booking.userId,
+            reference: `payment-verified:${id}`,
+            type: 'payment_verified',
+            targetId: id,
+            title: 'Payment received · review needed',
+            body: 'The payment was verified, but the booking needs review. Open Keldim for its status.',
+          });
+        return pending;
       }
       const row = await tx.booking.update({
         where: { id },
-        data: { status: 'CONFIRMED', qrHash: fingerprint(qrToken(id)) },
+        data: { status: 'CONFIRMED', confirmedAt: new Date(), qrHash: fingerprint(qrToken(id)) },
         include: bookingInclude,
       });
       await tx.commissionEntry.create({
@@ -306,14 +317,28 @@ export class PaymentService {
           venueSettlement: row.total - row.commission,
         },
       });
-      await tx.notification.create({
-        data: {
+      // Preserve the simulator's in-app history, without sending a real-payment push.
+      // Actual provider-verified bookings use one durable event for advance + booking.
+      if (process.env.PAYMENT_MODE === 'development')
+        await tx.notification.create({
+          data: {
+            userId: row.userId,
+            reference: `confirmed:${id}`,
+            type: 'booking_confirmed',
+            targetId: id,
+            title: 'Demo booking confirmed',
+            body: 'This is a development booking simulation. No real payment was made.',
+          },
+        });
+      else
+        await enqueuePush(tx, {
           userId: row.userId,
           title: 'Your court is booked!',
-          body: `${row.venue.name} · ${row.code}`,
+          body: 'Your advance was verified and your booking is confirmed. Open Keldim for your pass.',
           reference: `confirmed:${id}`,
-        },
-      });
+          type: 'booking_confirmed',
+          targetId: id,
+        });
       await tx.auditEvent.create({
         data: { actorId: 'payment-provider', action: 'booking.confirmed', entityId: id },
       });

@@ -26,4 +26,12 @@ export const playSpot = {
   line: '#E3E7DF',
   white: '#FFFFFF',
 };
+export const playSpotHome = {
+  ...playSpot,
+  ink: '#0B0C13',
+  muted: '#6872C4',
+  pale: '#F4FADB',
+  surface: '#F7F7F8',
+  line: '#EDF0EB',
+};
 export const radius = { sm: 8, md: 12, lg: 20, pill: 999 };

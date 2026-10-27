@@ -6,6 +6,7 @@ import { money } from '@kheldim/domain';
 import { colors as c } from '@kheldim/design-tokens';
 import { Page, Input, Row, Text, Heading, State, Icon, s } from '../../src/components/ui';
 import { VenueCard } from '../../src/components/VenueCard';
+import { SportIcon } from '../../src/components/SportIcon';
 import { gateway } from '../../src/lib/gateway';
 export default function Explore() {
   const params = useLocalSearchParams<{ sportId?: string }>();
@@ -79,7 +80,7 @@ export default function Explore() {
                     borderRadius: 8,
                   }}
                 >
-                  <Icon name={item.icon} size={21} />
+                  <SportIcon sportId={item.id} fallbackIcon={item.icon} size={21} />
                 </View>
                 <Text weight="bold" style={{ fontSize: 12, flex: 1 }}>
                   {item.name}
@@ -109,7 +110,11 @@ export default function Explore() {
             style={[s.pill, { backgroundColor: sport === item.id ? c.lime : c.white }]}
           >
             <Row style={{ gap: 6 }}>
-              <Icon name={item.icon} size={17} />
+              {item.id === 'all' ? (
+                <Icon name={item.icon} size={17} />
+              ) : (
+                <SportIcon sportId={item.id} fallbackIcon={item.icon} size={17} />
+              )}
               <Text weight="medium" style={{ fontSize: 12 }}>
                 {item.name}
               </Text>

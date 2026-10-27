@@ -6,6 +6,7 @@ import {
   nepalDate,
   createBookingSchema,
   phoneSchema,
+  normalizeNepalPhone,
   canCheckIn,
   paymentOutcome,
 } from './index';
@@ -65,7 +66,7 @@ describe('booking boundaries', () => {
   });
   it('rejects malformed phones and duplicate equipment', () => {
     expect(phoneSchema.safeParse('+9779801234567').success).toBe(true);
-    expect(phoneSchema.safeParse('9801234567').success).toBe(false);
+    expect(phoneSchema.parse('9801234567')).toBe('+9779801234567');
     expect(
       createBookingSchema.safeParse({
         slotId: '61742712-4430-4ace-a763-224e1e952bb2',
@@ -75,5 +76,24 @@ describe('booking boundaries', () => {
         ],
       }).success,
     ).toBe(false);
+  });
+});
+describe('Nepal mobile normalization', () => {
+  it.each(['9801234567', '+9779801234567', ' 9801234567 '])('normalizes %s', (phone) => {
+    expect(normalizeNepalPhone(phone)).toBe('+9779801234567');
+  });
+  it('accepts 97 numbers and rejects unsupported prefixes, lengths, and separators', () => {
+    expect(phoneSchema.parse('9701234567')).toBe('+9779701234567');
+    for (const value of [
+      '9601234567',
+      '980123456',
+      '98012345678',
+      '+919801234567',
+      '98-01234567',
+      '9779801234567',
+      '',
+    ]) {
+      expect(phoneSchema.safeParse(value).success).toBe(false);
+    }
   });
 });

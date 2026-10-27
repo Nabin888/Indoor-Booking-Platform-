@@ -34,7 +34,7 @@ const fixtures = require('../packages/domain/dist/fixtures.js');
     else if (p === '/sports') data = fixtures.sports;
     else if (p === '/venues') data = [venue];
     else if (p === '/venues/royal-futsal') data = venue;
-    else if (p === '/auth/otp/send') data = { expiresIn: 300, developmentCode: '123456' };
+    else if (p === '/auth/otp/send') data = { expiresIn: 300, resendAfter: 60 };
     else if (p === '/auth/otp/verify')
       data = {
         accessToken: 'test-only',

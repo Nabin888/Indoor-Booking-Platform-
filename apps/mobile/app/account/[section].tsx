@@ -19,6 +19,7 @@ import { VenueCard } from '../../src/components/VenueCard';
 import { useApp } from '../../src/lib/state';
 import { DEMO, gateway } from '../../src/lib/gateway';
 import { sessionStorage } from '../../src/lib/session';
+import { PushControls } from '../../src/notifications/PushControls';
 export default function Account() {
   const { section } = useLocalSearchParams<{ section: string }>();
   const user = useApp((s) => s.user);
@@ -148,18 +149,21 @@ export default function Account() {
           )}
         </>
       ) : section === 'notifications' ? (
-        notifications.isPending || notifications.error ? (
-          <State loading={notifications.isPending} error={notifications.error} />
-        ) : notifications.data?.length ? (
-          notifications.data.map((n) => (
-            <Card key={n.id}>
-              <Text weight="bold">{n.title}</Text>
-              <Text style={s.muted}>{n.body}</Text>
-            </Card>
-          ))
-        ) : (
-          <State empty="You're all caught up. Booking updates will appear here." />
-        )
+        <>
+          <PushControls />
+          {notifications.isPending || notifications.error ? (
+            <State loading={notifications.isPending} error={notifications.error} />
+          ) : notifications.data?.length ? (
+            notifications.data.map((n) => (
+              <Card key={n.id}>
+                <Text weight="bold">{n.title}</Text>
+                <Text style={s.muted}>{n.body}</Text>
+              </Card>
+            ))
+          ) : (
+            <State empty="You're all caught up. Booking updates will appear here." />
+          )}
+        </>
       ) : section === 'support' ? (
         <>
           <Text weight="bold" style={s.title}>
@@ -202,9 +206,14 @@ export default function Account() {
           <Text>Time zone: Asia/Kathmandu</Text>
           <Text>Currency: Nepalese rupees (NPR)</Text>
           <Text style={s.muted}>
-            Push delivery and Nepali translations are not enabled in this build. In-app
-            notifications remain available.
+            Manage device notifications from your notification inbox. In-app history remains
+            available.
           </Text>
+          <Button
+            title="Notification settings"
+            variant="outline"
+            onPress={() => router.push('/account/notifications')}
+          />
         </Card>
       ) : (
         <Card>

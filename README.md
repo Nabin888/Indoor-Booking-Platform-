@@ -1,6 +1,6 @@
 # Kheldim · Book. Play. Belong.
 
-React Native / Expo mobile app for **iOS and Android**, with a NestJS / PostgreSQL / Prisma booking API. The main Home now matches the original PlaySpot Figma frame (2:15), using its exact court photos, SVG icons, layout and five-tab navigation. The remaining Kheldim screens follow the supplied booking/account screenshots.
+React Native / Expo mobile app for **iOS and Android**, with a NestJS / PostgreSQL / Prisma booking API. Home uses readable mobile text and controls, locally packaged sport artwork, scrolling arena cards, and five-tab navigation. Featured arenas appear below the opening view as you scroll. The remaining Kheldim screens follow the supplied booking/account screenshots.
 
 ## Run the mobile app
 
@@ -12,7 +12,37 @@ npm run mobile
 
 Scan the development QR with a compatible Expo Go, or use `npm run preview` for a browser preview of the same React Native code. The default local build is **explicit demo mode**: sample venues, test OTP `123456`, simulated payment, and device-local demo bookings. Nothing is charged or reserved at a real venue. Venue photos are illustrative development fixtures, not verified photographs of the named businesses.
 
-For API mode, copy `apps/mobile/.env.example` to `apps/mobile/.env`, set `EXPO_PUBLIC_DEMO_MODE=false` and point `EXPO_PUBLIC_API_URL` at your API. A physical phone needs your computer's LAN IP. Restart Expo after changing environment values.
+For API mode, copy `apps/mobile/.env.example` to `apps/mobile/.env.local` and set
+`EXPO_PUBLIC_DEMO_MODE=false`. Local development uses
+`EXPO_PUBLIC_API_URL=http://localhost:3001/api/v1`: the app sends requests through
+the browser/Metro host, and Metro forwards them to the backend. A phone connects
+using the current Metro QR/link; no saved LAN API address is needed. Explicit hosted
+HTTPS API URLs are used directly. Restart Expo after changing environment values.
+
+Native eSewa checkout requires a custom Kheldim development build; Expo Go can only
+preview this SDK flow. After configuring and starting the sandbox API, run
+`npm run mobile:sandbox` from the root and open the installed Kheldim development
+app. This explicitly disables preview mode and checks API readiness. See
+[native eSewa setup](docs/esewa-native.md) for build instructions and credentials.
+
+For this Windows project's existing WSL sandbox, use two PowerShell terminals at
+the repository root:
+
+```powershell
+# Terminal 1: starts the local databases, NestJS, and Windows API forwarding.
+npm run api:sandbox
+# Wait for "Sandbox API ready" and keep this terminal open.
+
+# Terminal 2: browser version, or mobile:sandbox for the custom phone app.
+npm run web:sandbox
+```
+
+Open `http://localhost:8081`. `web:sandbox` passes `--web` directly, including on
+PowerShell/npm versions that consume forwarded options. The launcher reuses a
+healthy API and discovers the current WSL address automatically. It uses the
+existing isolated WSL runtime and ignored service credentials; it does not install
+WSL or database binaries. Without that setup, follow the Docker instructions below
+and use `npm run api:sandbox:docker` for the backend.
 
 ## Run the API
 

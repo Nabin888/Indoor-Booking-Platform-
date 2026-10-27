@@ -27,6 +27,7 @@ model User {
   name String
   role Role @default(PLAYER)
   createdAt DateTime @default(now())
+  phoneVerifiedAt DateTime?
   sessions Session[]
   bookings Booking[]
   venues Venue[]
@@ -35,6 +36,7 @@ model User {
   notifications Notification[]
   memberships TeamMember[]
   messages TeamMessage[]
+  pushDevices PushDevice[]
 }
 model Session {
   id String @id @default(uuid()) @db.Uuid
@@ -44,6 +46,7 @@ model Session {
   expiresAt DateTime
   revokedAt DateTime?
   createdAt DateTime @default(now())
+  pushDevices PushDevice[]
   @@index([userId, revokedAt])
 }
 model Sport {
@@ -137,9 +140,49 @@ model Booking {
   hours BookingHour[]
   payment Payment?
   ledger CommissionEntry?
+  confirmedAt DateTime?
+  smsReminders SmsReminder[]
   @@unique([userId, idempotencyKey])
   @@index([venueId, startsAt, status])
   @@index([status, expiresAt])
+  @@index([status, startsAt, id])
+}
+model SmsReminder {
+  id String @id @default(uuid()) @db.Uuid
+  bookingId String @db.Uuid
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  startsAt DateTime
+  dueAt DateTime
+  status String @default("PENDING")
+  attempts Int @default(0)
+  nextAttemptAt DateTime
+  dispatchStartedAt DateTime?
+  leaseUntil DateTime?
+  claimToken String? @db.Uuid
+  acceptedAt DateTime?
+  lastErrorCode String?
+  deliveryId String? @unique @db.Uuid
+  delivery SmsDelivery? @relation(fields: [deliveryId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(dbgenerated("timezone('UTC'::text, now())"))
+  @@unique([bookingId, startsAt])
+  @@index([status, nextAttemptAt])
+  @@index([status, leaseUntil])
+}
+model SmsDelivery {
+  id String @id @default(uuid()) @db.Uuid
+  reference String @unique
+  purpose String
+  messageId String?
+  batchId String?
+  status String @default("QUEUED")
+  statusAttempts Int @default(0)
+  nextStatusAt DateTime?
+  expiresAt DateTime
+  createdAt DateTime @default(dbgenerated("timezone('UTC'::text, now())"))
+  lastErrorCode String?
+  reminder SmsReminder?
+  @@index([status, nextStatusAt])
+  @@index([expiresAt])
 }
 model BookingHour {
   id String @id @default(uuid()) @db.Uuid
@@ -225,6 +268,56 @@ model Notification {
   reference String @unique
   readAt DateTime?
   createdAt DateTime @default(now())
+  type String?
+  targetId String?
+  pushOutbox PushOutbox?
+}
+model PushDevice {
+  id String @id @default(uuid()) @db.Uuid
+  installationId String @unique @db.Uuid
+  installationHash String
+  userId String @db.Uuid
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sessionId String @db.Uuid
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  platform String
+  token String @unique
+  active Boolean @default(true)
+  createdAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  updatedAt DateTime @updatedAt
+  lastSeenAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  deliveries PushDelivery[]
+  @@index([userId, active])
+  @@index([sessionId, active])
+}
+model PushOutbox {
+  id String @id @default(uuid()) @db.Uuid
+  notificationId String @unique @db.Uuid
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  status String @default("PENDING")
+  attempts Int @default(0)
+  nextAttemptAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  leaseUntil DateTime?
+  leaseToken String? @db.Uuid
+  expiresAt DateTime
+  lastError String?
+  createdAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC')"))
+  completedAt DateTime?
+  deliveries PushDelivery[]
+  @@index([status, nextAttemptAt])
+}
+model PushDelivery {
+  id String @id @default(uuid()) @db.Uuid
+  outboxId String @db.Uuid
+  outbox PushOutbox @relation(fields: [outboxId], references: [id], onDelete: Cascade)
+  deviceId String @db.Uuid
+  device PushDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  status String @default("PENDING")
+  attempts Int @default(0)
+  lastError String?
+  deliveredAt DateTime?
+  @@unique([outboxId, deviceId])
+  @@index([outboxId, status])
 }
 model AuditEvent {
   id String @id @default(uuid()) @db.Uuid
