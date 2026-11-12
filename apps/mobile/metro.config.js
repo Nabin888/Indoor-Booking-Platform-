@@ -4,6 +4,20 @@ const http = require('node:http');
 
 const config = getDefaultConfig(__dirname);
 const enhance = config.server.enhanceMiddleware;
+// Other apps' Next.js build output: rebuilding it must not crash Metro's file watcher.
+const blocked = config.resolver.blockList;
+config.resolver.blockList = [
+  ...(Array.isArray(blocked) ? blocked : blocked ? [blocked] : []),
+  /[\\/]\.next[\\/].*/,
+];
+// The local API port comes from EXPO_PUBLIC_API_URL when it names one (default 3001).
+const apiPort = (() => {
+  try {
+    return Number(new URL(process.env.EXPO_PUBLIC_API_URL ?? '').port) || 3001;
+  } catch {
+    return 3001;
+  }
+})();
 
 // Local development API traffic follows the same host/tunnel as Metro.
 // PostgreSQL/Redis and the Nest API do not need to be exposed on the phone's network.
@@ -15,7 +29,7 @@ config.server.enhanceMiddleware = (middleware, server) => {
     const upstream = http.request(
       {
         hostname: '127.0.0.1',
-        port: 3001,
+        port: apiPort,
         method: request.method,
         path: request.url,
         headers: request.headers,

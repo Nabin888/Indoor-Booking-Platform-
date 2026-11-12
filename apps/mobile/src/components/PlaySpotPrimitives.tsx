@@ -19,6 +19,7 @@ export function PlaySpotIcon({
 }) {
   return (
     <Image
+      loading="eager"
       testID={`playspot-icon-${name}`}
       source={playSpotAssets[name]}
       contentFit="contain"

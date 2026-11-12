@@ -1,12 +1,13 @@
-import React, { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, View } from 'react-native';
+import React, { useEffect, useState, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, View, type TextInputProps } from 'react-native';
 import { router } from 'expo-router';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { phoneSchema } from '@kheldim/domain';
+import { PASSWORD_RULES, passwordProblems, phoneSchema } from '@kheldim/domain';
 import { colors as c } from '@kheldim/design-tokens';
 import {
   Badge,
   Brand,
+  BrandMark,
   Button,
   Card,
   ErrorText,
@@ -17,17 +18,133 @@ import {
   Text,
   s,
 } from '../src/components/ui';
-import { ApiError, DEMO, gateway } from '../src/lib/gateway';
+import { ApiError, DEMO, gateway, type AuthFlow } from '../src/lib/gateway';
 import { useApp } from '../src/lib/state';
+
+const COPY: Record<
+  AuthFlow,
+  { title: string; lead: string; start: string; finish: string; hint: string }
+> = {
+  login: {
+    title: 'Welcome Back!',
+    lead: 'Log in with your mobile number and password.',
+    start: 'Continue',
+    finish: 'Verify & log in',
+    hint: "After your password, we'll text you a 6-digit code.",
+  },
+  register: {
+    title: 'Create Account',
+    lead: 'Join Kheldim and get ready to play.',
+    start: 'Create Account',
+    finish: 'Verify & create account',
+    hint: "Next, we'll text a code to confirm your number.",
+  },
+  reset: {
+    title: 'Reset Password',
+    lead: "Choose a new password. We'll text a code to confirm it's you.",
+    start: 'Send code',
+    finish: 'Verify & save password',
+    hint: "We'll text a code to confirm it is your number.",
+  },
+};
+const OK = '#15803D';
+const BAD = '#C2281F';
+/** A little shorter than the app default, so each step fits on one phone screen. */
+const FIELD = { minHeight: 46 };
+
+/** Live password rules as compact chips (green once met). */
+function PasswordChecklist({ password }: { password: string }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -4 }}>
+      {PASSWORD_RULES.map((rule) => {
+        const met = rule.test(password);
+        return (
+          <View
+            key={rule.id}
+            accessible
+            accessibilityLabel={`${rule.label}: ${met ? 'done' : 'missing'}`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 4,
+              paddingHorizontal: 8,
+              paddingVertical: 4,
+              borderRadius: 999,
+              backgroundColor: met ? '#DCFCE7' : c.bg,
+            }}
+          >
+            <Icon
+              name={met ? 'checkmark-circle' : 'ellipse-outline'}
+              size={12}
+              color={met ? OK : c.muted}
+            />
+            <Text style={{ fontSize: 10.5, color: met ? OK : c.muted }}>{rule.short}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Password input with the show/hide eye inside the field and an optional note beside the label. */
+function PasswordField({
+  label,
+  shown,
+  onToggle,
+  aside,
+  ...props
+}: TextInputProps & { label: string; shown: boolean; onToggle: () => void; aside?: ReactNode }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <Row style={{ justifyContent: 'space-between', minHeight: 18 }}>
+        <Text weight="medium" style={{ fontSize: 12, color: c.muted }}>
+          {label}
+        </Text>
+        {aside}
+      </Row>
+      <View>
+        <Input
+          accessibilityLabel={label}
+          {...props}
+          secureTextEntry={!shown}
+          autoCapitalize="none"
+          autoCorrect={false}
+          style={[FIELD, { paddingRight: 48 }]}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={shown ? 'Hide password' : 'Show password'}
+          onPress={onToggle}
+          style={{
+            position: 'absolute',
+            right: 0,
+            top: 0,
+            bottom: 0,
+            width: 48,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <Icon name={shown ? 'eye-off-outline' : 'eye-outline'} size={18} color={c.muted} />
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
 export default function Login() {
-  const [register, setRegister] = useState(false);
+  const [mode, setMode] = useState<AuthFlow>('login');
   const [owner, setOwner] = useState(false);
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
   const [agreed, agree] = useState(false);
   const [formError, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [resendAt, setResendAt] = useState(0);
   const [expiresAt, setExpiresAt] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -35,6 +152,11 @@ export default function Login() {
   const draft = useApp((s) => s.draft);
   const client = useQueryClient();
   const fullPhone = `+977${phone}`;
+  const register = mode === 'register';
+  const newPassword = mode !== 'login';
+  // Create account and reset have more fields, so they use a slimmer header.
+  const compact = mode !== 'login';
+  const copy = COPY[mode];
   const resendSeconds = Math.max(0, Math.ceil((resendAt - now) / 1000));
   const expired = sent && expiresAt > 0 && expiresAt <= now;
   useEffect(() => {
@@ -43,7 +165,7 @@ export default function Login() {
     return () => clearInterval(timer);
   }, [sent, resendAt]);
   const send = useMutation({
-    mutationFn: () => gateway.sendOtp(fullPhone),
+    mutationFn: () => gateway.authStart(mode, { phone: fullPhone, name: name.trim(), password }),
     onSuccess: (data) => {
       setSent(true);
       setCode('');
@@ -61,36 +183,89 @@ export default function Login() {
     },
   });
   const verify = useMutation({
-    mutationFn: () => gateway.verifyOtp(fullPhone, code, name, owner),
+    mutationFn: () =>
+      gateway.authVerify(mode, { phone: fullPhone, code, password, name: name.trim(), owner }),
     onSuccess: async (session) => {
-      await setSession(session);
-      client.clear();
-      router.replace(draft ? '/review' : session.user.role === 'VENUE_OWNER' ? '/owner' : '/');
-    },
-  });
-  const submit = () => {
-    setError('');
-    if (!phoneSchema.safeParse(fullPhone).success) {
-      setError('Enter a valid 10-digit Nepal mobile number.');
-      return;
-    }
-    if (register && (name.trim().length < 2 || !agreed)) {
-      setError('Enter your full name and accept the terms to continue.');
-      return;
-    }
-    if (sent) {
-      if (!/^\d{6}$/.test(code)) {
-        setError('Enter the six-digit verification code.');
+      // A new account is not signed in: it logs in with its number, password and a fresh code.
+      if (!session) {
+        switchMode('login');
+        setNotice('Account created! Log in to continue.');
         return;
       }
-      verify.mutate();
-    } else send.mutate();
+      await setSession(session);
+      client.clear();
+      router.replace(
+        draft
+          ? '/review'
+          : session.user.role === 'VENUE_OWNER' || session.user.workspace
+            ? '/owner'
+            : '/',
+      );
+    },
+  });
+  const switchMode = (next: AuthFlow) => {
+    setMode(next);
+    setSent(false);
+    setCode('');
+    setPassword('');
+    setConfirm('');
+    setError('');
+    setNotice('');
+    setResendAt(0);
+    setExpiresAt(0);
+    send.reset();
+    verify.reset();
   };
+  const submit = () => {
+    setError('');
+    if (!phoneSchema.safeParse(fullPhone).success)
+      return setError('Enter a valid 10-digit Nepal mobile number.');
+    if (sent) {
+      if (!/^\d{6}$/.test(code)) return setError('Enter the six-digit verification code.');
+      return verify.mutate();
+    }
+    if (register && name.trim().length < 2) return setError('Enter your full name.');
+    if (!newPassword && !password) return setError('Enter your password.');
+    if (newPassword) {
+      const missing = passwordProblems(password);
+      if (missing.length)
+        return setError(`Your password needs: ${missing.join(', ').toLowerCase()}.`);
+      if (password !== confirm) return setError('The two passwords do not match.');
+    }
+    if (register && !agreed) return setError('Accept the terms to continue.');
+    send.mutate();
+  };
+  const title = sent ? 'Verify Your Number' : copy.title;
+  const lead =
+    notice && !sent ? (
+      <View
+        accessibilityRole="alert"
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: 6,
+          alignSelf: compact ? 'flex-start' : 'center',
+          backgroundColor: '#DCFCE7',
+          borderRadius: 999,
+          paddingHorizontal: 10,
+          paddingVertical: 5,
+        }}
+      >
+        <Icon name="checkmark-circle" size={14} color={OK} />
+        <Text weight="medium" style={{ fontSize: 11, color: OK }}>
+          {notice}
+        </Text>
+      </View>
+    ) : (
+      <Text style={{ color: c.muted, fontSize: 12, textAlign: compact ? 'left' : 'center' }}>
+        {sent ? `Enter the 6-digit code we texted to ${fullPhone}` : copy.lead}
+      </Text>
+    );
   return (
     <Page headerShown={false} background={c.white}>
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={{ gap: 24, paddingHorizontal: 8, paddingTop: 10 }}
+        style={{ gap: 16, paddingHorizontal: 8, paddingTop: 4 }}
       >
         <Row style={{ justifyContent: 'space-between' }}>
           <Row
@@ -110,18 +285,18 @@ export default function Login() {
                 accessibilityState={{ selected: owner === isOwner }}
                 onPress={() => setOwner(isOwner)}
                 style={{
-                  minHeight: 40,
+                  minHeight: 38,
                   paddingHorizontal: 12,
-                  backgroundColor: owner === isOwner ? c.limePale : c.white,
+                  backgroundColor: owner === isOwner ? c.lime : c.white,
                 }}
               >
                 <Row style={{ gap: 6, flex: 1 }}>
                   <Icon
                     name={isOwner ? 'storefront-outline' : 'football-outline'}
-                    color={owner === isOwner ? c.green : c.muted}
+                    color={owner === isOwner ? c.ink : c.muted}
                     size={16}
                   />
-                  <Text style={{ fontSize: 11, color: owner === isOwner ? c.green : c.ink }}>
+                  <Text weight={owner === isOwner ? 'bold' : 'regular'} style={{ fontSize: 11 }}>
                     {isOwner ? 'Turf Owner' : 'Player'}
                   </Text>
                 </Row>
@@ -145,25 +320,31 @@ export default function Login() {
             </Row>
           </View>
         </Row>
-        <View style={{ alignItems: 'center', gap: 18, paddingTop: register ? 0 : 12 }}>
-          <Brand stacked />
-          <View style={{ gap: 4 }}>
-            <Text
-              weight="bold"
-              style={{ fontSize: 28, lineHeight: 36, letterSpacing: -0.8, textAlign: 'center' }}
-            >
-              {sent ? 'Verify Your Number' : register ? 'Create Account' : 'Welcome Back!'}
-            </Text>
-            <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center' }}>
-              {sent
-                ? `Enter the verification code for ${fullPhone}`
-                : register
-                  ? 'Join Kheldim and get ready to play.'
-                  : 'Sign in to play or manage your turf.'}
-            </Text>
+        {compact ? (
+          <Row style={{ gap: 12 }}>
+            <BrandMark size={44} />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text weight="bold" style={{ fontSize: 22, lineHeight: 28, letterSpacing: -0.6 }}>
+                {title}
+              </Text>
+              {lead}
+            </View>
+          </Row>
+        ) : (
+          <View style={{ alignItems: 'center', gap: 10 }}>
+            <Brand stacked />
+            <View style={{ gap: 4, alignItems: 'center' }}>
+              <Text
+                weight="bold"
+                style={{ fontSize: 26, lineHeight: 32, letterSpacing: -0.8, textAlign: 'center' }}
+              >
+                {title}
+              </Text>
+              {lead}
+            </View>
           </View>
-        </View>
-        <View style={{ gap: 16 }}>
+        )}
+        <View style={{ gap: 12 }}>
           {register && !sent && (
             <Input
               label="Full Name"
@@ -171,55 +352,106 @@ export default function Login() {
               value={name}
               onChangeText={setName}
               autoComplete="name"
+              style={FIELD}
             />
           )}
           {!sent ? (
-            <View style={{ gap: 6 }}>
-              <Text style={{ color: c.muted, fontSize: 11 }}>Mobile Number</Text>
-              <View
-                style={{
-                  borderWidth: 1,
-                  borderColor: c.border,
-                  borderRadius: 8,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                }}
-              >
+            <>
+              <View style={{ gap: 6 }}>
+                <Text weight="medium" style={{ color: c.muted, fontSize: 12 }}>
+                  Mobile Number
+                </Text>
                 <View
                   style={{
-                    paddingHorizontal: 12,
-                    minHeight: 48,
-                    justifyContent: 'center',
-                    borderRightWidth: 1,
-                    borderRightColor: c.border,
+                    borderWidth: 1,
+                    borderColor: c.border,
+                    borderRadius: 10,
+                    flexDirection: 'row',
+                    alignItems: 'center',
                   }}
                 >
-                  <Row style={{ gap: 5 }}>
-                    <Text>🇳🇵</Text>
-                    <Text style={{ fontSize: 12 }}>+977</Text>
-                    <Icon name="chevron-down" size={11} />
-                  </Row>
+                  <View
+                    style={{
+                      paddingHorizontal: 12,
+                      minHeight: 46,
+                      justifyContent: 'center',
+                      borderRightWidth: 1,
+                      borderRightColor: c.border,
+                    }}
+                  >
+                    <Row style={{ gap: 5 }}>
+                      <Text>🇳🇵</Text>
+                      <Text style={{ fontSize: 12 }}>+977</Text>
+                      <Icon name="chevron-down" size={11} />
+                    </Row>
+                  </View>
+                  <Input
+                    accessibilityLabel="Mobile number"
+                    placeholder="98XXXXXXXX"
+                    value={phone}
+                    onChangeText={(text) => {
+                      const digits = text.replace(/\D/g, '');
+                      setPhone((digits.startsWith('977') ? digits.slice(3) : digits).slice(0, 10));
+                      setResendAt(0);
+                      setExpiresAt(0);
+                      send.reset();
+                      setError('');
+                    }}
+                    editable={!send.isPending}
+                    keyboardType="phone-pad"
+                    autoComplete="tel-national"
+                    containerStyle={{ flex: 1 }}
+                    style={{ borderWidth: 0, minHeight: 46, fontSize: 13 }}
+                  />
                 </View>
-                <Input
-                  accessibilityLabel="Mobile number"
-                  placeholder="98XXXXXXXX"
-                  value={phone}
-                  onChangeText={(text) => {
-                    const digits = text.replace(/\D/g, '');
-                    setPhone((digits.startsWith('977') ? digits.slice(3) : digits).slice(0, 10));
-                    setResendAt(0);
-                    setExpiresAt(0);
-                    send.reset();
-                    setError('');
-                  }}
-                  editable={!send.isPending}
-                  keyboardType="phone-pad"
-                  autoComplete="tel-national"
-                  containerStyle={{ flex: 1 }}
-                  style={{ borderWidth: 0, minHeight: 48, fontSize: 13 }}
-                />
               </View>
-            </View>
+              <PasswordField
+                label={mode === 'reset' ? 'New password' : 'Password'}
+                placeholder={newPassword ? 'Create a strong password' : 'Enter your password'}
+                value={password}
+                onChangeText={setPassword}
+                shown={showPassword}
+                onToggle={() => setShowPassword((v) => !v)}
+                autoComplete={newPassword ? 'new-password' : 'current-password'}
+                textContentType={newPassword ? 'newPassword' : 'password'}
+                aside={
+                  mode === 'login' ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      onPress={() => switchMode('reset')}
+                      hitSlop={12}
+                    >
+                      <Text weight="bold" style={{ fontSize: 11 }}>
+                        Forgot password?
+                      </Text>
+                    </Pressable>
+                  ) : undefined
+                }
+              />
+              {newPassword && <PasswordChecklist password={password} />}
+              {newPassword && (
+                <PasswordField
+                  label="Confirm password"
+                  placeholder="Type the password again"
+                  value={confirm}
+                  onChangeText={setConfirm}
+                  shown={showPassword}
+                  onToggle={() => setShowPassword((v) => !v)}
+                  autoComplete="new-password"
+                  textContentType="newPassword"
+                  aside={
+                    confirm.length > 0 ? (
+                      <Text
+                        weight="medium"
+                        style={{ fontSize: 11, color: confirm === password ? OK : BAD }}
+                      >
+                        {confirm === password ? '✓ Passwords match' : 'Not matching yet'}
+                      </Text>
+                    ) : undefined
+                  }
+                />
+              )}
+            </>
           ) : (
             <Input
               label="Verification code"
@@ -239,9 +471,22 @@ export default function Login() {
               accessibilityRole="checkbox"
               accessibilityState={{ checked: agreed }}
               onPress={() => agree((v) => !v)}
-              style={[s.row, { minHeight: 44, gap: 8 }]}
+              style={[s.row, { minHeight: 36, gap: 8 }]}
             >
-              <Icon name={agreed ? 'checkbox' : 'square-outline'} size={19} color={c.green} />
+              <View
+                style={{
+                  width: 20,
+                  height: 20,
+                  borderRadius: 5,
+                  borderWidth: 1.5,
+                  borderColor: agreed ? c.lime : '#9AA3AF',
+                  backgroundColor: agreed ? c.lime : c.white,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {agreed && <Icon name="checkmark" size={14} color={c.ink} />}
+              </View>
               <Text style={{ fontSize: 11, color: c.muted, flex: 1 }}>
                 I agree to the Terms of Service and Privacy Policy.
               </Text>
@@ -250,26 +495,25 @@ export default function Login() {
           {DEMO && sent && <Badge tone="blue">Demo only · use 123456. No SMS is sent.</Badge>}
           <ErrorText error={formError || send.error || verify.error} />
           <Button
-            title={sent ? 'Verify & continue' : register ? 'Create Account' : 'Get OTP'}
-            variant="green"
+            title={sent ? copy.finish : copy.start}
             icon="arrow-forward"
             onPress={submit}
             loading={send.isPending || verify.isPending}
             disabled={!sent && resendSeconds > 0}
           />
-          <Text style={{ color: c.muted, fontSize: 10, textAlign: 'center', marginTop: -8 }}>
+          <Text style={{ color: c.muted, fontSize: 10, textAlign: 'center', marginTop: -4 }}>
             {sent
               ? expired
                 ? 'This code has expired. Request another code below.'
                 : 'Codes expire after five minutes. Requesting another code replaces the previous one.'
-              : "We'll send a verification code to your mobile number."}
+              : copy.hint}
           </Text>
           {!sent && resendSeconds > 0 && (
             <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center' }}>
               Request another code in {resendSeconds}s.
             </Text>
           )}
-          {!sent && send.error instanceof ApiError && [0, 429, 503].includes(send.error.status) && (
+          {!sent && send.error instanceof ApiError && [0, 503].includes(send.error.status) && (
             <Button
               title="Enter a code I received"
               variant="ghost"
@@ -294,7 +538,7 @@ export default function Login() {
                 onPress={() => send.mutate()}
               />
               <Button
-                title="Change mobile number"
+                title="Back"
                 variant="ghost"
                 disabled={send.isPending || verify.isPending}
                 onPress={() => {
@@ -308,8 +552,42 @@ export default function Login() {
             </>
           )}
         </View>
-        {!sent && (
+        {!sent && mode === 'reset' && (
+          <Button title="Back to log in" variant="ghost" onPress={() => switchMode('login')} />
+        )}
+        {!sent && mode !== 'reset' && (
           <>
+            <Card style={{ backgroundColor: c.limePale, borderWidth: 0, padding: 12 }}>
+              <Row>
+                <View style={{ flex: 1 }}>
+                  <Text weight="bold" style={{ fontSize: 12 }}>
+                    {register ? 'Already have an account?' : 'New to Kheldim?'}
+                  </Text>
+                  <Text style={{ fontSize: 10, color: c.muted }}>
+                    {register
+                      ? 'Log in with your number and password.'
+                      : 'Create an account to book and play.'}
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={register ? 'Log in' : 'Create account'}
+                  onPress={() => switchMode(register ? 'login' : 'register')}
+                  hitSlop={6}
+                  style={{
+                    minHeight: 36,
+                    justifyContent: 'center',
+                    paddingHorizontal: 14,
+                    borderRadius: 999,
+                    backgroundColor: c.lime,
+                  }}
+                >
+                  <Text weight="bold" style={{ fontSize: 11 }}>
+                    {register ? 'Log In' : 'Create Account'} →
+                  </Text>
+                </Pressable>
+              </Row>
+            </Card>
             <Row style={{ gap: 12 }}>
               <View style={{ height: 1, backgroundColor: c.border, flex: 1 }} />
               <Text style={{ fontSize: 10, color: c.muted }}>
@@ -334,7 +612,7 @@ export default function Login() {
                   }
                   style={{
                     flex: 1,
-                    minHeight: 64,
+                    minHeight: 56,
                     justifyContent: 'center',
                     alignItems: 'center',
                     gap: 3,
@@ -343,36 +621,11 @@ export default function Login() {
                     borderRadius: 8,
                   }}
                 >
-                  <Icon name={provider.icon} size={23} color={provider.color} />
+                  <Icon name={provider.icon} size={21} color={provider.color} />
                   <Text style={{ fontSize: 10 }}>{provider.label}</Text>
                 </Pressable>
               ))}
             </Row>
-            <Card style={{ backgroundColor: '#F0F9F0', borderWidth: 0, padding: 12 }}>
-              <Row>
-                <View style={{ flex: 1 }}>
-                  <Text weight="bold" style={{ fontSize: 12 }}>
-                    {register ? 'Already have an account?' : 'New to Kheldim?'}
-                  </Text>
-                  <Text style={{ fontSize: 10, color: c.muted }}>
-                    {register ? 'Welcome back to your game.' : 'Create an account in seconds.'}
-                  </Text>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={register ? 'Log in' : 'Create account'}
-                  onPress={() => {
-                    setRegister((v) => !v);
-                    setError('');
-                  }}
-                  style={{ minHeight: 44, justifyContent: 'center', paddingHorizontal: 8 }}
-                >
-                  <Text weight="medium" style={{ fontSize: 11, color: c.green }}>
-                    {register ? 'Log In' : 'Create Account'} →
-                  </Text>
-                </Pressable>
-              </Row>
-            </Card>
           </>
         )}
         <Text style={{ color: c.muted, textAlign: 'center', fontSize: 10, lineHeight: 17 }}>
@@ -380,7 +633,9 @@ export default function Login() {
           Policy.
         </Text>
         {owner && !DEMO && (
-          <Text style={s.muted}>Owner access requires an approved venue account.</Text>
+          <Text style={s.muted}>
+            Turf owners and staff: create your account with the number your venue registered.
+          </Text>
         )}
         <Button title="Explore first" variant="ghost" onPress={() => router.replace('/')} />
       </KeyboardAvoidingView>

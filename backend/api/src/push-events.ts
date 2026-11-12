@@ -9,6 +9,8 @@ export const PUSH_TYPES = [
   'team_invitation',
   'chat_message',
   'tournament_update',
+  'venue_status',
+  'campaign',
   'test',
 ] as const;
 export type PushType = (typeof PUSH_TYPES)[number];

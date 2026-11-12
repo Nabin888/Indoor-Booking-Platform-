@@ -34,8 +34,8 @@ const fixtures = require('../packages/domain/dist/fixtures.js');
     else if (p === '/sports') data = fixtures.sports;
     else if (p === '/venues') data = [venue];
     else if (p === '/venues/royal-futsal') data = venue;
-    else if (p === '/auth/otp/send') data = { expiresIn: 300, resendAfter: 60 };
-    else if (p === '/auth/otp/verify')
+    else if (p === '/auth/login/start') data = { expiresIn: 300, resendAfter: 60 };
+    else if (p === '/auth/login/verify')
       data = {
         accessToken: 'test-only',
         refreshToken: 'test-only',
@@ -161,9 +161,10 @@ const fixtures = require('../packages/domain/dist/fixtures.js');
     await page.screenshot({ path: '.dist/screenshots/live-booking-payment.png' });
     await page.getByRole('button', { name: 'Sign in to book', exact: true }).click();
     await page.getByLabel('Mobile number', { exact: true }).fill('9800000000');
-    await page.getByRole('button', { name: 'Get OTP', exact: true }).click();
+    await page.getByLabel('Password', { exact: true }).fill('Futsal#2026');
+    await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByPlaceholder('000000').fill('123456');
-    await page.getByRole('button', { name: 'Verify & continue', exact: true }).click();
+    await page.getByRole('button', { name: 'Verify & log in', exact: true }).click();
     await page.getByRole('button', { name: 'Edit', exact: true }).click();
     await page.getByRole('button', { name: /^Review & Pay/ }).click();
     await page.getByTestId('review-total').waitFor();

@@ -127,24 +127,146 @@ describe('phone OTP authentication', () => {
     });
     expect(stored).not.toHaveProperty('jobId');
   });
-  it('does not create or verify a user for an invalid, expired or consumed challenge', async () => {
+  it('rejects an invalid, expired or consumed code without touching any account', async () => {
     redis.eval.mockResolvedValueOnce(0);
-    await expect(auth.verify({ phone, code: '123456' })).rejects.toThrow('Incorrect or expired');
+    await expect(auth.verifyCode(phone, '123456')).rejects.toThrow('Incorrect or expired');
     expect(db.user.upsert).not.toHaveBeenCalled();
   });
-  it('marks phone ownership only after atomic consumption and preserves canonical identity', async () => {
-    redis.eval.mockResolvedValueOnce(1);
-    const session = vi.spyOn(auth, 'session').mockResolvedValue({
+});
+
+describe('create account and log in: password, then SMS code', () => {
+  const phone = '+9779801234567';
+  const password = 'Futsal#2026';
+  type Row = Record<string, unknown> & { id: string; phone: string };
+  let users: Map<string, Row>;
+  let codeOk: boolean;
+  let issued: number;
+  let auth: AuthService;
+  let session: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    vi.stubEnv('SMS_MODE', 'development');
+    vi.stubEnv('OTP_DEV_CODE', '123456');
+    vi.stubEnv('OTP_SECRET', 'unit-test-only-otp-secret-keep-it-private');
+    users = new Map();
+    codeOk = true;
+    issued = 0;
+    const store = new Map<string, string>();
+    const byId = (id: string) => [...users.values()].find((u) => u.id === id)!;
+    const db = {
+      user: {
+        findUnique: vi.fn(async ({ where }: { where: { phone?: string; id?: string } }) =>
+          where.phone ? (users.get(where.phone) ?? null) : byId(where.id!),
+        ),
+        create: vi.fn(async ({ data }: { data: Row }) => {
+          const row = {
+            failedLogins: 0,
+            lockedUntil: null,
+            suspendedAt: null,
+            ...data,
+            id: `u${users.size + 1}`,
+          };
+          users.set(row.phone, row);
+          return row;
+        }),
+        update: vi.fn(
+          async ({ where, data }: { where: { id: string }; data: Record<string, unknown> }) => {
+            const row = byId(where.id);
+            for (const [k, v] of Object.entries(data))
+              row[k] =
+                v && typeof v === 'object' && 'increment' in v
+                  ? (row[k] as number) + (v.increment as number)
+                  : v;
+            return row;
+          },
+        ),
+      },
+      session: { updateMany: vi.fn() },
+      smsDelivery: { upsert: vi.fn() },
+      $transaction: vi.fn(async (arg: unknown) =>
+        typeof arg === 'function' ? arg(db) : Promise.all(arg as Promise<unknown>[]),
+      ),
+    };
+    const redis = {
+      // 4 keys: issue a code; 2 keys: consume it (and lift its resend wait).
+      eval: vi.fn(async (_script: string, keys: number) => {
+        if (keys === 4) return (issued++, [1, 60]);
+        return codeOk ? 1 : 0;
+      }),
+      set: vi.fn(async (k: string, v: string) => store.set(k, v)),
+      get: vi.fn(async (k: string) => store.get(k) ?? null),
+      del: vi.fn(async (k: string) => store.delete(k)),
+    };
+    auth = new AuthService(
+      db as unknown as Database,
+      redis as unknown as Redis,
+      {} as JwtService,
+      {} as NestSmsService,
+    );
+    session = vi.spyOn(auth, 'session').mockResolvedValue({
       accessToken: 'test',
       refreshToken: 'test',
-      user: { id: 'user-id', phone, name: 'Test player', role: 'PLAYER', points: 0 },
+      user: { id: 'u1', phone, name: 'Asha', role: 'PLAYER', points: 0 },
     });
-    await auth.verify({ phone: '9801234567', code: '123456', name: 'Test player' });
-    expect(db.user.upsert).toHaveBeenCalledWith({
-      where: { phone },
-      update: { phoneVerifiedAt: expect.any(Date) },
-      create: { phone, name: 'Test player', phoneVerifiedAt: expect.any(Date) },
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('creates the account only after the SMS code, and never stores the plain password', async () => {
+    await auth.registerStart({ phone, name: 'Asha', password });
+    expect(users.size).toBe(0);
+    codeOk = false;
+    await expect(auth.registerVerify({ phone, code: '000000' })).rejects.toMatchObject({
+      status: 401,
     });
-    expect(session).toHaveBeenCalledWith('user-id');
+    expect(users.size).toBe(0);
+    codeOk = true;
+    await expect(auth.registerVerify({ phone, code: '123456' })).resolves.toEqual({
+      registered: true,
+    });
+    const row = users.get(phone)!;
+    expect(row).toMatchObject({ name: 'Asha', phoneVerifiedAt: expect.any(Date) });
+    expect(row.passwordHash).toMatch(/^scrypt\$/);
+    expect(JSON.stringify(row)).not.toContain(password);
+    // Creating the account does not sign in: the player logs in next.
+    expect(session).not.toHaveBeenCalled();
+  });
+  it('refuses a second account for the same number', async () => {
+    await auth.registerStart({ phone, name: 'Asha', password });
+    await auth.registerVerify({ phone, code: '123456' });
+    await expect(auth.registerStart({ phone, name: 'Other', password })).rejects.toMatchObject({
+      status: 409,
+    });
+  });
+  it('lets only registered numbers log in, and sends the code only after the right password', async () => {
+    await expect(auth.loginStart({ phone, password })).rejects.toThrow('no account yet');
+    await auth.registerStart({ phone, name: 'Asha', password });
+    await auth.registerVerify({ phone, code: '123456' });
+    const before = issued;
+    await expect(auth.loginStart({ phone, password: 'Wrong#2026' })).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(issued).toBe(before);
+    await expect(auth.loginVerify({ phone, code: '123456' })).rejects.toThrow('password again');
+    await auth.loginStart({ phone, password });
+    expect(issued).toBe(before + 1);
+    await auth.loginVerify({ phone, code: '123456' });
+    expect(session).toHaveBeenLastCalledWith(users.get(phone)!.id);
+  });
+  it('locks login for 15 minutes after five wrong passwords', async () => {
+    await auth.registerStart({ phone, name: 'Asha', password });
+    await auth.registerVerify({ phone, code: '123456' });
+    for (let n = 0; n < 5; n++)
+      await expect(auth.loginStart({ phone, password: 'Wrong#2026' })).rejects.toMatchObject({
+        status: 401,
+      });
+    await expect(auth.loginStart({ phone, password })).rejects.toMatchObject({ status: 429 });
+  });
+  it('resets a forgotten password with an SMS code and signs out other devices', async () => {
+    await auth.registerStart({ phone, name: 'Asha', password });
+    await auth.registerVerify({ phone, code: '123456' });
+    const oldHash = users.get(phone)!.passwordHash;
+    await auth.resetStart(phone);
+    await auth.resetVerify({ phone, code: '123456', password: 'NewPass#2027' });
+    expect(users.get(phone)!.passwordHash).not.toBe(oldHash);
+    await auth.loginStart({ phone, password: 'NewPass#2027' });
   });
 });

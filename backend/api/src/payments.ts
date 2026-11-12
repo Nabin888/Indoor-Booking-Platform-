@@ -7,6 +7,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   Param,
   Post,
   Query,
@@ -24,6 +25,7 @@ import { type AuthRequest, Public } from './auth';
 import { BookingService, bookingDto, bookingInclude, fingerprint, qrToken } from './bookings';
 import { sdkConfiguration, sdkVerificationReady, verifySdkTransaction } from './esewa-sdk';
 import { enqueuePush } from './push-events';
+import { AvailabilityFeed } from './realtime';
 const rupees = (paisa: number) =>
   `${Math.floor(paisa / 100)}.${String(paisa % 100).padStart(2, '0')}`;
 function matchesAmount(value: string | number, expectedPaisa: number) {
@@ -183,6 +185,7 @@ export class PaymentService {
     @Inject(Database) private db: Database,
     @Inject(BookingService) private bookings: BookingService,
     @Inject(EsewaProvider) private provider: EsewaProvider,
+    @Optional() @Inject(AvailabilityFeed) private feed?: AvailabilityFeed,
   ) {}
   async intent(id: string, userId: string) {
     const booking = await this.bookings.get(id, userId);
@@ -344,6 +347,7 @@ export class PaymentService {
       });
       return row;
     });
+    this.feed?.announce(result.venueId);
     return bookingDto(result);
   }
   async verify(id: string, userId: string, reference?: string) {

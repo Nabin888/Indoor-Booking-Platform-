@@ -1,8 +1,9 @@
-import { Inject, Injectable, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Inject, Injectable, OnModuleDestroy, OnModuleInit, Optional } from '@nestjs/common';
 import { Queue, Worker } from 'bullmq';
 import { Database } from './core';
 import { PaymentService } from './payments';
 import { expireHolds } from './catalog';
+import { AvailabilityFeed } from './realtime';
 import { enqueuePush } from './push-events';
 export async function enqueueBookingReminder(db: Database, bookingId: string) {
   return db.$transaction(async (tx) => {
@@ -32,6 +33,7 @@ export class ReminderWorker implements OnModuleInit, OnModuleDestroy {
   constructor(
     @Inject(Database) private db: Database,
     @Inject(PaymentService) private payments: PaymentService,
+    @Optional() @Inject(AvailabilityFeed) private feed?: AvailabilityFeed,
   ) {}
   async onModuleInit() {
     const url = new URL(process.env.REDIS_URL!);
@@ -75,7 +77,7 @@ export class ReminderWorker implements OnModuleInit, OnModuleDestroy {
     this.timer.unref();
   }
   private async reconcile() {
-    await expireHolds(this.db);
+    this.feed?.announce(...(await expireHolds(this.db)));
     const rows = await this.db.booking.findMany({
       where: {
         status: 'CONFIRMED',

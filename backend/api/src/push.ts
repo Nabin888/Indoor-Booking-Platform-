@@ -88,9 +88,12 @@ export class FirebasePushSender {
       targetId: string | null;
       title: string;
       body: string;
+      /** Allowlisted in-app path; the app re-validates it before navigating. */
+      link?: string | null;
     },
     tokens: string[],
     expiresAt = new Date(Date.now() + 24 * 3600000),
+    imageUrl?: string | null,
   ): Promise<SendResponse[]> {
     // ADC resolves workload identity or a server-only GOOGLE_APPLICATION_CREDENTIALS path.
     // It is intentionally lazy: an unconfigured Firebase project must not prevent API startup.
@@ -108,13 +111,14 @@ export class FirebasePushSender {
       );
     const result = await getMessaging(app).sendEachForMulticast({
       tokens,
-      notification: { title: event.title, body: event.body },
+      notification: { title: event.title, body: event.body, ...(imageUrl ? { imageUrl } : {}) },
       data: {
         notificationId: event.id,
         eventId: event.id,
         userId: event.userId,
         type: event.type ?? '',
         targetId: event.targetId ?? '',
+        ...(event.link ? { link: event.link } : {}),
       },
       android: {
         priority: 'high',
@@ -251,7 +255,8 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
     if (this.busy || this.stopped || process.env.FCM_ENABLED !== 'true') return;
     this.busy = true;
     try {
-      for (let i = 0; i < 10 && !this.stopped; i++) {
+      // Up to 50 notifications per 5 s tick (~36,000/hour) so campaigns drain in reasonable time.
+      for (let i = 0; i < 50 && !this.stopped; i++) {
         const leaseToken = randomUUID();
         // SKIP LOCKED + a lease ownership token permits multiple API replicas.
         const rows = await this.db.$queryRaw<{ id: string }[]>(Prisma.sql`
@@ -324,6 +329,27 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         ),
       );
     }
+    let imageUrl: string | null = null;
+    if (outbox.notification.campaignId) {
+      // Preferences can change between fan-out and sending; check again at send time.
+      const user = await this.db.user.findUnique({
+        where: { id: outbox.notification.userId },
+        select: { suspendedAt: true, marketingPushOptOut: true },
+      });
+      if (!user || user.suspendedAt || user.marketingPushOptOut) {
+        await finish('OPTED_OUT');
+        return;
+      }
+      const campaign = await this.db.notificationCampaign.findUnique({
+        where: { id: outbox.notification.campaignId },
+        select: { imageUrl: true, status: true },
+      });
+      if (campaign?.status === 'CANCELLED') {
+        await finish('CANCELLED', 'CAMPAIGN_CANCELLED');
+        return;
+      }
+      imageUrl = campaign?.imageUrl ?? null;
+    }
     const activeDevices = await this.db.pushDevice.findMany({
       where: {
         userId: outbox.notification.userId,
@@ -361,6 +387,7 @@ export class PushService implements OnModuleInit, OnModuleDestroy {
         outbox.notification,
         deliverable.map((delivery) => devicesById.get(delivery.deviceId)!.token),
         deliveryDeadline,
+        imageUrl,
       );
     } catch (error) {
       // Authentication/configuration failures leave durable work pending; never claim delivery.

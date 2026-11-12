@@ -70,7 +70,9 @@ export class OwnerController {
       slotId: input.slotId,
       equipment: input.equipment,
     });
-    const reservation = await this.bookingsService.create(customer.id, selection, key);
+    const reservation = await this.bookingsService.create(customer.id, selection, key, {
+      walkIn: true,
+    });
     const result = await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Booking" WHERE id=${reservation.id}::uuid FOR UPDATE`;
       const booking = await tx.booking.findUniqueOrThrow({
@@ -99,6 +101,7 @@ export class OwnerController {
         data: {
           status: 'CONFIRMED',
           confirmedAt: new Date(),
+          channel: 'WALK_IN',
           advance: booking.total,
           remaining: 0,
           qrHash: fingerprint(qrToken(booking.id)),

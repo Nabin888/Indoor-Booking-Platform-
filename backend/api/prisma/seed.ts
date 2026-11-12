@@ -16,8 +16,9 @@ async function main() {
     const { courts, equipment, distance: _distance, startingPrice, ...data } = venue;
     await db.venue.upsert({
       where: { id: data.id },
+      // Development catalog venues are pre-approved; real venues go through admin review.
       update: data,
-      create: { ...data, ownerId: owner.id },
+      create: { ...data, ownerId: owner.id, status: 'APPROVED' },
     });
     for (const item of equipment)
       await db.equipment.upsert({
@@ -55,8 +56,12 @@ async function main() {
       update: {},
       create: { ...match, startsAt: new Date(match.startsAt) },
     });
-  for (const product of products)
-    await db.product.upsert({ where: { id: product.id }, update: product, create: product });
+  for (const product of products) {
+    // Fixtures carry storefront display fields the Product table does not store yet.
+    const { id, name, category, price, icon, sizes } = product;
+    const row = { id, name, category, price, icon, sizes };
+    await db.product.upsert({ where: { id }, update: row, create: row });
+  }
   console.log('Seeded catalog and 15 days of slots. Development owner phone: +9779800000001');
 }
 main().finally(() => db.$disconnect());

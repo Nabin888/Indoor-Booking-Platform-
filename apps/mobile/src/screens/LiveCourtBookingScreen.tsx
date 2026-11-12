@@ -32,6 +32,7 @@ import { useEsewaPayment } from '../lib/use-esewa-payment';
 import { bookingTimeSummary, confirmedDuration } from '../lib/booking-confirmation';
 import { esewaCheckoutRequirement } from '../lib/esewa-requirement';
 import { CheckoutRequirementDialog } from '../components/CheckoutRequirementDialog';
+import type { CourtBookingProps } from './CourtBookingScreen';
 const hourFormat = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Kathmandu',
   hour: '2-digit',
@@ -46,20 +47,22 @@ export default function LiveCourtBookingScreen({
   venueId,
   initialDate,
   initialHour,
-}: {
-  venueId: string;
-  initialDate?: string;
-  initialHour?: number | null;
-}) {
+  initialCourtId,
+  initialHours,
+}: CourtBookingProps) {
   const { width } = useWindowDimensions();
   const desktop = width >= 1024;
   const user = useApp((s) => s.user),
     setDraft = useApp((s) => s.setDraft);
   const client = useQueryClient();
   const [date, setDate] = useState(() => dayFor(initialDate));
-  const [courtId, setCourtId] = useState('');
+  const [courtId, setCourtId] = useState(initialCourtId ?? '');
   const [hours, setHours] = useState<number[]>(
-    initialHour === undefined || initialHour === null ? [] : [initialHour],
+    initialHours?.length
+      ? [...new Set(initialHours)].sort((a, b) => a - b)
+      : initialHour === undefined || initialHour === null
+        ? []
+        : [initialHour],
   );
   const [gear, setGear] = useState<Record<string, { quantity: number; size?: string }>>({});
   const [dateOpen, setDateOpen] = useState(false),
@@ -77,7 +80,11 @@ export default function LiveCourtBookingScreen({
   const reviewRequest = useRef<{ input: CreateBooking; idempotencyKey: string } | null>(null);
   const venue = useQuery({ queryKey: ['venue', venueId], queryFn: () => gateway.venue(venueId) });
   const config = useQuery({ queryKey: ['config'], queryFn: gateway.config });
-  const actualCourt = courtId || venue.data?.courts[0]?.id || '';
+  // A court passed in from Quick Book is used only if it belongs to this venue.
+  const actualCourt =
+    (venue.data?.courts.some((court) => court.id === courtId) ? courtId : '') ||
+    venue.data?.courts[0]?.id ||
+    '';
   const availability = useQuery({
     queryKey: ['slots', venueId, actualCourt, date],
     queryFn: () => gateway.slots(venueId, actualCourt, date),
@@ -306,6 +313,7 @@ export default function LiveCourtBookingScreen({
               <Card style={{ padding: 8 }}>
                 <Row style={{ gap: 10 }}>
                   <Image
+                    loading="eager"
                     source={venueSource(venue.data.id, venue.data.image)}
                     contentFit="cover"
                     style={{ width: 62, height: 60, borderRadius: 8 }}

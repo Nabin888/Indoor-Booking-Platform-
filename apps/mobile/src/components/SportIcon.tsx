@@ -64,6 +64,7 @@ export function SportIcon({
         style={{ width: iconSize, height: iconSize, overflow: 'hidden' }}
       >
         <Image
+          loading="eager"
           source={source}
           contentFit="fill"
           accessible={false}
@@ -84,6 +85,7 @@ export function SportIcon({
       source={source}
       contentFit="contain"
       contentPosition="center"
+      loading="eager"
       accessible={false}
       style={{ width: iconSize, height: iconSize }}
     />

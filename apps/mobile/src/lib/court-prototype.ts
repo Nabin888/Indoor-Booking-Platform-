@@ -125,19 +125,22 @@ export function prototypeTotals(selected: HourSlot[], quantities: CourtPrototype
   const advance = basisPoints(total, 800);
   return { court, gear, total, advance, remaining: total - advance };
 }
+/** Opening state; `start` may be one hour or several (from Quick Book). Taken hours are dropped. */
 export function initialCourtPrototype(
   date: string,
   referenceDate: string,
-  start: number | null = null,
+  start: number | readonly number[] | null = null,
   now = new Date(),
+  court = 'court-2',
 ): CourtPrototype {
-  const hours = prototypeSlots('court-2', date, referenceDate, now).some(
-    (s) => s.hour === start && s.available,
-  )
-    ? [start!]
-    : [];
+  const courtId = COURTS.some((c) => c.id === court) ? court : 'court-2';
+  const slots = prototypeSlots(courtId, date, referenceDate, now);
+  const wanted = start === null ? [] : typeof start === 'number' ? [start] : start;
+  const hours = [...new Set(wanted)]
+    .filter((hour) => slots.some((s) => s.hour === hour && s.available))
+    .sort((a, b) => a - b);
   return {
-    courtId: 'court-2',
+    courtId,
     date,
     referenceDate,
     hours,

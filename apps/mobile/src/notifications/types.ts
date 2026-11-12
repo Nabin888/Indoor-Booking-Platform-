@@ -5,11 +5,15 @@ export type PushState = {
   registered: boolean;
   error: string | null;
 };
+import { parseDeepLink } from '@kheldim/domain';
+
 export type PushData = {
   userId: string;
   type: string;
   targetId: string;
   notificationId: string;
+  /** Campaign destination; kept only if it is on the shared in-app allowlist. */
+  link?: string;
 };
 export type Installation = { installationId: string; installationSecret: string };
 export const PUSH_CHANNEL = 'kheldim-updates';
@@ -37,6 +41,7 @@ export function parsePushData(value: unknown): PushData | null {
     targetId: data.targetId,
     notificationId: data.notificationId,
     type: data.type,
+    ...(typeof data.link === 'string' && parseDeepLink(data.link) ? { link: data.link } : {}),
   };
 }
 // Only allow existing app destinations. A payload URL or screen name is never trusted.
@@ -55,6 +60,9 @@ export function pushDestination(
     return { pathname: '/chat/[id]', params: { id: data.targetId } };
   if (data.type === 'team_invitation') return { pathname: '/teams' };
   if (data.type === 'match_reminder') return { pathname: '/community' };
+  if (data.type === 'venue_status') return { pathname: '/owner' };
+  if (data.type === 'campaign' && data.link)
+    return parseDeepLink(data.link) ?? { pathname: '/account/notifications' };
   return { pathname: '/account/notifications' };
 }
 export function pushPresentation(type: string) {
@@ -67,6 +75,8 @@ export function pushPresentation(type: string) {
     team_invitation: 'Team invitation',
     chat_message: 'New team message',
     tournament_update: 'Tournament update',
+    venue_status: 'Venue update',
+    campaign: 'Kheldim',
     test: 'Kheldim push test',
   };
   return { title: titles[type] ?? 'Kheldim update', body: 'Open Kheldim to view this update.' };

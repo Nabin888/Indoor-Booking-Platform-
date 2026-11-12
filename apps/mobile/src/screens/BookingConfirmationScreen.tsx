@@ -221,6 +221,7 @@ export default function BookingConfirmationScreen({
             <View testID="booking-pass" style={styles.ticket}>
               <Row style={styles.venueRow}>
                 <Image
+                  loading="eager"
                   source={venueSource(b.venueId, b.venueImage)}
                   accessibilityLabel={`${b.venueName} court`}
                   contentFit="cover"

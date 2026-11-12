@@ -62,6 +62,7 @@ export function HomeVenueCard({
             </View>
           ) : (
             <Image
+              loading="eager"
               source={source}
               accessibilityLabel={`${venue.name} venue photo`}
               style={{ width: '100%', height, backgroundColor: p.surface }}
@@ -177,8 +178,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  body: { flex: 1, padding: 8, gap: 6 },
-  name: { fontSize: 15, lineHeight: 20, letterSpacing: -0.4, color: p.ink },
+  body: { flex: 1, paddingHorizontal: 8, paddingVertical: 6, gap: 4 },
+  name: { fontSize: 15, lineHeight: 19, letterSpacing: -0.4, color: p.ink },
   location: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   locationText: { flex: 1, fontSize: 11, lineHeight: 16, color: p.muted },
   amenities: {
@@ -189,7 +190,7 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
   },
   amenity: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '100%' },
-  parkingIcon: { fontSize: 16, lineHeight: 20, color: p.ink },
+  parkingIcon: { fontSize: 15, lineHeight: 16, color: p.ink },
   amenityText: { flexShrink: 1, fontSize: 10, lineHeight: 16, color: p.ink },
   bookingRow: {
     flexDirection: 'row',
@@ -197,12 +198,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 5,
     marginTop: 'auto',
-    paddingTop: 4,
+    paddingTop: 2,
   },
-  price: { flexShrink: 1, fontSize: 17, lineHeight: 23, letterSpacing: -0.5, color: p.ink },
+  price: { flexShrink: 1, fontSize: 17, lineHeight: 21, letterSpacing: -0.5, color: p.ink },
   hour: { fontSize: 12, lineHeight: 23, letterSpacing: 0, color: p.ink },
   book: {
-    minHeight: 44,
+    minHeight: 36,
     paddingHorizontal: 10,
     borderRadius: 8,
     backgroundColor: p.lime,

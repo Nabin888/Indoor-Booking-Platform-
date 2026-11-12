@@ -69,7 +69,18 @@ Provider delivery state is separate from OTP ownership and booking/payment state
 
 ## OTP security and mobile flow
 
-- Existing endpoints remain `POST /api/v1/auth/otp/send` and `/auth/otp/verify`.
+- The SMS code is the second step of every sign-in; there is no code-only sign-in.
+  Each `start` checks the first step, then texts the code; each `verify` consumes it:
+  - Create account: `POST /api/v1/auth/register/start` (name, number, password),
+    then `/auth/register/verify`. This saves the account but does not sign in.
+  - Log in: `/auth/login/start` (number, password), then `/auth/login/verify`.
+    Only numbers with an account (a password) can log in; five wrong passwords
+    lock login for 15 minutes.
+  - Forgot password: `/auth/password/reset/start` (number), then
+    `/auth/password/reset/verify` (code, new password); signs out other devices.
+  - Passwords need 8+ characters with upper and lower case, a number and a symbol.
+- A used code lifts the 60-second resend wait, so logging in straight after
+  creating an account can text a fresh code. The hourly and daily limits still apply.
 - Accept local `98XXXXXXXX`, `97XXXXXXXX` and `+977` forms; store canonical
   `+977` numbers and send the provider its supported local ten digits.
 - HMAC hashes, five-minute Redis TTL, atomic challenge replacement and atomic
@@ -81,7 +92,7 @@ Provider delivery state is separate from OTP ownership and booking/payment state
   rejections invalidate only their own challenge; ambiguous sends leave a
   possibly received code usable until expiry, without resubmission.
 - `User.phoneVerifiedAt` is set only after code consumption succeeds. Registration
-  creates the existing account/session then. Sending alone does not verify it.
+  creates the account then (no session). Sending alone does not verify it.
 - Existing profile editing permits name changes only. No unverified phone-change
   endpoint was added. Legacy users are not marked verified by migration.
 

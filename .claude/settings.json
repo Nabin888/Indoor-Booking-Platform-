@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell($f = \"C:\\\\Users\\\\Naveen\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\c--Users-Naveen-Downloads-Nepal-Indoor-Sports-Platform\\\\68f58ef3-961a-4c93-8841-aff3515b690b\\\\scratchpad\\\\admin-state.json\"; $j = Get-Content $f -Raw | ConvertFrom-Json; $j.PSObject.Properties | ForEach-Object { $v = \"$\\($_.Value\\)\"; if \\($_.Name -match 'pass|secret|token|code|key|mfa|totp|recovery'\\) { \"$\\($_.Name\\) = <hidden, $\\($v.Length\\) chars>\" } else { \"$\\($_.Name\\) = $v\" } })"
+    ]
+  }
+}

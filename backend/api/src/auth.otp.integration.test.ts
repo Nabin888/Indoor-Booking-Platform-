@@ -74,32 +74,34 @@ describe.skipIf(process.env.RUN_INTEGRATION !== 'true')(
       expect(Object.values(challenge)).not.toContain(sentCode);
       expect(await redis.ttl(key)).toBeGreaterThanOrEqual(299);
       await expect(auth.send(phone)).rejects.toMatchObject({ status: 429 });
-      await auth.verify({ phone, code: sentCode });
-      await expect(auth.verify({ phone, code: sentCode })).rejects.toMatchObject({ status: 401 });
-      expect(userUpsert).toHaveBeenCalledTimes(1);
+      await auth.verifyCode(phone, sentCode);
+      await expect(auth.verifyCode(phone, sentCode)).rejects.toMatchObject({ status: 401 });
+    });
+    it('lifts the resend wait once a code is used, so log in can follow create account', async () => {
+      await auth.send(phone);
+      await auth.verifyCode(phone, sentCode);
+      await expect(auth.send(phone)).resolves.toEqual({ expiresIn: 300, resendAfter: 60 });
+      expect(sms.sendOtp).toHaveBeenCalledTimes(2);
     });
     it('rejects an expired code without verifying the phone', async () => {
       await auth.send(phone);
       await redis.pexpire(keyFor(phone), 1);
       await new Promise((resolve) => setTimeout(resolve, 5));
-      await expect(auth.verify({ phone, code: sentCode })).rejects.toMatchObject({ status: 401 });
-      expect(userUpsert).not.toHaveBeenCalled();
+      await expect(auth.verifyCode(phone, sentCode)).rejects.toMatchObject({ status: 401 });
     });
     it('invalidates a challenge after five failed attempts, including its correct code', async () => {
       await auth.send(phone);
       const wrong = sentCode === '111111' ? '222222' : '111111';
       for (let n = 0; n < 5; n++)
-        await expect(auth.verify({ phone, code: wrong })).rejects.toMatchObject({ status: 401 });
-      await expect(auth.verify({ phone, code: sentCode })).rejects.toMatchObject({ status: 401 });
-      expect(userUpsert).not.toHaveBeenCalled();
+        await expect(auth.verifyCode(phone, wrong)).rejects.toMatchObject({ status: 401 });
+      await expect(auth.verifyCode(phone, sentCode)).rejects.toMatchObject({ status: 401 });
     });
     it('allows only one successful concurrent verification', async () => {
       await auth.send(phone);
       const results = await Promise.allSettled(
-        Array.from({ length: 8 }, () => auth.verify({ phone, code: sentCode })),
+        Array.from({ length: 8 }, () => auth.verifyCode(phone, sentCode)),
       );
       expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
-      expect(userUpsert).toHaveBeenCalledTimes(1);
     });
     it('atomically issues just one challenge for simultaneous requests', async () => {
       const results = await Promise.allSettled(Array.from({ length: 6 }, () => auth.send(phone)));
@@ -113,7 +115,7 @@ describe.skipIf(process.env.RUN_INTEGRATION !== 'true')(
       await redis.del(`${key}:cooldown`);
       await auth.send(phone);
       if (previous !== sentCode)
-        await expect(auth.verify({ phone, code: previous })).rejects.toMatchObject({ status: 401 });
+        await expect(auth.verifyCode(phone, previous)).rejects.toMatchObject({ status: 401 });
       for (let n = 2; n < 5; n++) {
         await redis.del(`${key}:cooldown`);
         await auth.send(phone);
@@ -158,7 +160,7 @@ describe.skipIf(process.env.RUN_INTEGRATION !== 'true')(
       const current = sentCode;
       rejectFirst(new NestSmsError('INSUFFICIENT_BALANCE'));
       await expect(first).rejects.toMatchObject({ status: 503 });
-      await expect(auth.verify({ phone, code: current })).resolves.toBeDefined();
+      await expect(auth.verifyCode(phone, current)).resolves.toBeDefined();
     });
     it('retains a possibly delivered code on ambiguous provider timeout without a resend', async () => {
       sms.sendOtp.mockImplementationOnce(async (_phone: string, code: string) => {
@@ -166,7 +168,7 @@ describe.skipIf(process.env.RUN_INTEGRATION !== 'true')(
         throw new NestSmsError('TIMEOUT', false, true);
       });
       await expect(auth.send(phone)).rejects.toMatchObject({ status: 503 });
-      await auth.verify({ phone, code: sentCode });
+      await auth.verifyCode(phone, sentCode);
       expect(sms.sendOtp).toHaveBeenCalledTimes(1);
     });
   },

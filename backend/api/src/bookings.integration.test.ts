@@ -56,6 +56,7 @@ describe.skipIf(process.env.RUN_INTEGRATION !== 'true')(
           image: '',
           amenities: [],
           cancellationHours: 24,
+          status: 'APPROVED',
         },
       });
       court1 = `${venueId}-a`;
@@ -313,7 +314,11 @@ describe.skipIf(process.env.RUN_INTEGRATION !== 'true')(
       await db.payment.deleteMany({ where: { bookingId: { in: ids } } });
       await db.booking.deleteMany({ where: { venueId } });
       await db.notification.deleteMany({ where: { userId: { in: [userId, otherId] } } });
-      await db.auditEvent.deleteMany({ where: { entityId: { in: ids } } });
+      // The audit log is append-only; isolated test cleanup opts in explicitly.
+      await db.$transaction([
+        db.$executeRaw`SET LOCAL kheldim.audit_purge = 'on'`,
+        db.auditEvent.deleteMany({ where: { entityId: { in: ids } } }),
+      ]);
       await db.slot.deleteMany({ where: { courtId: { in: [court1, court2] } } });
       await db.court.deleteMany({ where: { venueId } });
       await db.equipment.deleteMany({ where: { venueId } });

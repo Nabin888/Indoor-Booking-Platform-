@@ -109,6 +109,7 @@ export default function Review() {
           <>
             <View style={{ borderRadius: 16, overflow: 'hidden' }}>
               <Image
+                loading="eager"
                 source={venueSource(venue.id, venue.image)}
                 style={{ height: 190, width: '100%' }}
                 contentFit="cover"

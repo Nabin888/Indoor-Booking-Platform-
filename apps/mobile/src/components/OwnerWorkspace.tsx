@@ -390,6 +390,7 @@ export function OwnerWorkspace() {
             <Row style={{ gap: 8 }}>
               {venue && (
                 <Image
+                  loading="eager"
                   source={venueSource(venue.id, venue.image)}
                   style={{ width: 30, height: 27, borderRadius: 5 }}
                 />
@@ -611,6 +612,7 @@ export function OwnerWorkspace() {
                       >
                         <Row style={{ gap: 8 }}>
                           <Image
+                            loading="eager"
                             source={venueSource(venue!.id, venue!.image)}
                             style={{ width: 42, height: 30, borderRadius: 5 }}
                           />
@@ -803,6 +805,7 @@ export function OwnerWorkspace() {
                 <Card key={court.id}>
                   <Row>
                     <Image
+                      loading="eager"
                       source={venueSource(venue!.id, venue!.image)}
                       style={{ width: 80, height: 55, borderRadius: 8 }}
                     />

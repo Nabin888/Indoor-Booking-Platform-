@@ -46,5 +46,7 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run build -w @kheldim/admin
+      - run: npm run build -w @kheldim/owner-portal
       - run: npm run export -w @kheldim/mobile
       - run: npm run export:native -w @kheldim/mobile

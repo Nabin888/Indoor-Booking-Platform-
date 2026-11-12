@@ -34,6 +34,7 @@ export const VenueCard = React.memo(function VenueCard({
           onPress={open}
         >
           <Image
+            loading="eager"
             source={venueSource(venue.id, venue.image)}
             style={{ width: '100%', height: compact ? 144 : 180, backgroundColor: '#D7E6DD' }}
             contentFit="cover"

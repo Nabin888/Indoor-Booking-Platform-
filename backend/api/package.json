@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "node --env-file-if-exists=../../.env ../../node_modules/prisma/build/index.js generate",
     "db:migrate": "node --env-file-if-exists=../../.env ../../node_modules/prisma/build/index.js migrate deploy",
-    "db:seed": "tsx --env-file=../../.env prisma/seed.ts"
+    "db:seed": "tsx --env-file=../../.env prisma/seed.ts",
+    "admin:bootstrap": "tsx --env-file=../../.env src/admin/bootstrap.ts"
   },
   "prisma": {
     "seed": "tsx --env-file=../../.env prisma/seed.ts"

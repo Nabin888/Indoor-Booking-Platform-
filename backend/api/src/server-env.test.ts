@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { describe, expect, it } from 'vitest';
-const load = createRequire(import.meta.url);
-const { withServerOverrides } = load('../../../scripts/server-env.cjs') as {
+// Vitest runs from the repository root (vitest.config.ts).
+const load = createRequire(path.join(process.cwd(), 'package.json'));
+const { withServerOverrides } = load('./scripts/server-env.cjs') as {
   withServerOverrides(source: string, values: Record<string, string>): string;
 };
 describe('sandbox server environment preservation', () => {
@@ -14,7 +16,7 @@ describe('sandbox server environment preservation', () => {
       REDIS_URL: 'redis://localhost:56379',
     });
     expect(parseEnv(output).NESTSMS_OTP_VARIABLES).toBe(parseEnv(source).NESTSMS_OTP_VARIABLES);
-    expect(JSON.parse(parseEnv(output).NESTSMS_OTP_VARIABLES)).toEqual({
+    expect(JSON.parse(parseEnv(output).NESTSMS_OTP_VARIABLES ?? '')).toEqual({
       company_name: 'Keldim',
       otp: '$otp',
       time: '5 minutes',

@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   Param,
   Query,
 } from '@nestjs/common';
@@ -12,12 +13,17 @@ import { z } from 'zod';
 import { dateAfter, type Venue } from '@kheldim/domain';
 import { Database, ok } from './core';
 import { Public } from './auth';
+import { AvailabilityFeed } from './realtime';
+/** Releases unpaid holds past their deadline. Returns the venues whose hours were freed. */
 export async function expireHolds(db: Database) {
   return db.$transaction(async (tx) => {
-    await tx.booking.updateMany({
-      where: { status: 'PAYMENT_PENDING', expiresAt: { lte: new Date() } },
-      data: { status: 'EXPIRED', slotId: null },
+    const due = { status: 'PAYMENT_PENDING' as const, expiresAt: { lte: new Date() } };
+    const freed = await tx.booking.findMany({
+      where: due,
+      select: { venueId: true },
+      distinct: ['venueId'],
     });
+    await tx.booking.updateMany({ where: due, data: { status: 'EXPIRED', slotId: null } });
     await tx.bookingHour.updateMany({
       where: {
         slotId: { not: null },
@@ -25,15 +31,21 @@ export async function expireHolds(db: Database) {
       },
       data: { slotId: null },
     });
+    return freed.map((b) => b.venueId);
   });
 }
 @Injectable()
 export class CatalogService {
-  constructor(@Inject(Database) private db: Database) {}
+  constructor(
+    @Inject(Database) private db: Database,
+    // Optional so isolated tests can build the service; the app module always provides it.
+    @Optional() @Inject(AvailabilityFeed) private feed?: AvailabilityFeed,
+  ) {}
   async venues(search?: string, sportId?: string, ownerId?: string): Promise<Venue[]> {
     const rows = await this.db.venue.findMany({
       where: {
-        ...(ownerId ? { ownerId } : {}),
+        // Owners see their own venues in any state; the public sees approved venues only.
+        ...(ownerId ? { ownerId } : { status: 'APPROVED' }),
         ...(search
           ? {
               OR: ['name', 'location', 'city'].map((field) => ({
@@ -46,11 +58,19 @@ export class CatalogService {
       include: { courts: { where: { active: true } }, equipment: true },
       take: 100,
     });
-    return rows.map((v) => ({
-      ...v,
-      distance: 0,
-      startingPrice: Math.min(...v.courts.map((c) => c.basePrice)),
-    }));
+    return rows.map(
+      ({
+        application: _application,
+        statusReason: _reason,
+        submittedAt: _submitted,
+        reviewedAt: _reviewed,
+        ...v
+      }) => ({
+        ...v,
+        distance: 0,
+        startingPrice: v.courts.length ? Math.min(...v.courts.map((c) => c.basePrice)) : 0,
+      }),
+    );
   }
   async venue(id: string) {
     const all = await this.venues();
@@ -59,12 +79,12 @@ export class CatalogService {
     return venue;
   }
   async expire() {
-    await expireHolds(this.db);
+    this.feed?.announce(...(await expireHolds(this.db)));
   }
   async availability(id: string, courtId: string, date: string) {
     await this.expire();
     const court = await this.db.court.findFirst({
-      where: { id: courtId, venueId: id, active: true },
+      where: { id: courtId, venueId: id, active: true, venue: { status: 'APPROVED' } },
     });
     if (!court) throw new NotFoundException('Court not found');
     const start = new Date(`${date}T00:00:00+05:45`);

@@ -99,9 +99,9 @@ export default function Profile() {
           style={{ alignSelf: 'stretch' }}
         />
       </Card>
-      {user?.role === 'VENUE_OWNER' && (
+      {(user?.role === 'VENUE_OWNER' || user?.workspace) && (
         <Button
-          title="Open owner workspace"
+          title="Open turf owner mode"
           variant="green"
           icon="storefront-outline"
           onPress={() => router.push('/owner')}

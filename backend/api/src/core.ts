@@ -89,6 +89,8 @@ export function settings() {
     (process.env.PAYMENT_MODE === 'development' || process.env.SMS_MODE === 'development')
   )
     throw new Error('Development payment/SMS modes are forbidden in production');
+  if (production() && process.env.OTP_DEV_CODE)
+    throw new Error('OTP_DEV_CODE is for local development only; remove it in production');
   if (
     production() &&
     (!process.env.ESEWA_SECRET ||
@@ -129,7 +131,9 @@ export class ApiErrors implements ExceptionFilter {
       error instanceof ZodError ? 400 : error instanceof HttpException ? error.getStatus() : 500;
     const message =
       error instanceof ZodError
-        ? error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')
+        ? error.issues
+            .map((i) => (i.path.length ? `${i.path.join('.')}: ${i.message}` : i.message))
+            .join('; ')
         : error instanceof HttpException
           ? error.message
           : 'Something went wrong. Please try again.';
@@ -149,10 +153,20 @@ export class ApiErrors implements ExceptionFilter {
         ? retry
         : undefined;
     if (retryAfterSeconds) res.setHeader('Retry-After', String(retryAfterSeconds));
+    // Machine-readable reasons (e.g. STEP_UP_REQUIRED) let clients react without parsing text.
+    const reason =
+      details && typeof details === 'object' && 'reason' in details ? details.reason : undefined;
     res.status(status).json({
       success: false,
       error: {
-        code: status === 409 ? 'CONFLICT' : status === 400 ? 'VALIDATION' : String(status),
+        code:
+          typeof reason === 'string' && /^[A-Z][A-Z_]{2,40}$/.test(reason)
+            ? reason
+            : status === 409
+              ? 'CONFLICT'
+              : status === 400
+                ? 'VALIDATION'
+                : String(status),
         message,
         ...(retryAfterSeconds ? { retryAfterSeconds } : {}),
       },

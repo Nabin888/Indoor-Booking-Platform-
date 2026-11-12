@@ -11,7 +11,6 @@ import {
   type ViewStyle,
   type StyleProp,
   type TextInputProps,
-  type ColorValue,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -29,12 +28,26 @@ export function Icon({
 }: {
   name: string;
   size?: number;
-  color?: ColorValue;
+  color?: React.ComponentProps<typeof Ionicons>['color'];
 }) {
   const sportId = sportGlyphs[name];
   if (sportId) return <SportIcon sportId={sportId} size={size} />;
   return <Ionicons name={name as IconName} size={size} color={color} />;
 }
+/**
+ * Largest system font scale the app follows. Screens are laid out to fixed designs, so larger
+ * Android/iOS font-size settings would truncate labels and break layouts. Raise this to allow
+ * accessibility scaling once layouts are verified at larger sizes.
+ */
+export const MAX_FONT_SCALE = 1;
+/**
+ * Props for every Text/TextInput. At 1 scaling is switched off outright: on Android the
+ * multiplier caps font size but not line height, so a large system font still stretched layouts.
+ */
+export const fontScaling = {
+  allowFontScaling: MAX_FONT_SCALE > 1,
+  maxFontSizeMultiplier: MAX_FONT_SCALE,
+} as const;
 export function Text({
   style,
   weight = 'regular',
@@ -42,6 +55,7 @@ export function Text({
 }: TextProps & { weight?: 'regular' | 'medium' | 'bold' }) {
   return (
     <NativeText
+      {...fontScaling}
       {...props}
       style={[
         {
@@ -196,6 +210,7 @@ export function Input({
       <TextInput
         accessibilityLabel={label ?? props.placeholder}
         placeholderTextColor={c.muted}
+        {...fontScaling}
         {...props}
         style={[s.input, error ? { borderColor: c.danger } : null, props.style]}
       />
@@ -271,16 +286,31 @@ export function Brand({ stacked = false }: { stacked?: boolean }) {
     >
       <BrandMark size={stacked ? 64 : 34} />
       <View style={{ alignItems: stacked ? 'center' : 'flex-start' }}>
-        <Text
-          weight="bold"
-          style={{
-            fontSize: stacked ? 24 : 17,
-            lineHeight: stacked ? 30 : 22,
-            letterSpacing: -0.6,
-          }}
-        >
-          Kheldim<Text style={{ color: c.green, fontSize: 10 }}> NP</Text>
-        </Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+          <Text
+            weight="bold"
+            style={{
+              fontSize: stacked ? 24 : 17,
+              lineHeight: stacked ? 30 : 22,
+              letterSpacing: -0.6,
+            }}
+          >
+            Kheldim
+          </Text>
+          {/* A lime tag rather than lime text, which would be unreadable on white. */}
+          <View
+            style={{
+              backgroundColor: c.lime,
+              borderRadius: 4,
+              paddingHorizontal: 4,
+              paddingVertical: 1,
+            }}
+          >
+            <Text weight="bold" style={{ fontSize: 9, lineHeight: 12 }}>
+              NP
+            </Text>
+          </View>
+        </View>
         {stacked && (
           <Text style={{ fontSize: 11, lineHeight: 18, color: c.muted }}>
             Nepal's Indoor Sports Booking Platform

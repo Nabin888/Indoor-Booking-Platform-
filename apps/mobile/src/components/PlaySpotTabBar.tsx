@@ -12,11 +12,11 @@ type BottomTabBarProps = Parameters<NonNullable<React.ComponentProps<typeof Tabs
 const items: { route: string; label: string; icon: PlaySpotAsset }[] = [
   { route: 'index', label: 'Home', icon: 'home' },
   { route: 'bookings', label: 'My Bookings', icon: 'bookings' },
-  { route: 'explore', label: 'Book Now', icon: 'book' },
+  { route: 'book', label: 'Book Now', icon: 'book' },
   { route: 'chat', label: 'Chats', icon: 'chat' },
   { route: 'store', label: 'Stores', icon: 'store' },
 ];
-export function PlaySpotTabBar({ state, navigation }: BottomTabBarProps) {
+export function PlaySpotTabBar({ state, emitter, navigateToTab }: BottomTabBarProps) {
   const { bottom } = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const labelSize = width < 380 ? 10 : 11;
@@ -34,20 +34,19 @@ export function PlaySpotTabBar({ state, navigation }: BottomTabBarProps) {
             accessibilityLabel={item.label}
             accessibilityState={{ selected }}
             onPress={() => {
-              const event = navigation.emit({
+              const event = emitter.emit({
                 type: 'tabPress',
                 target: route.key,
                 canPreventDefault: true,
               });
-              if (!event.defaultPrevented && !selected)
-                navigation.navigate(route.name, route.params);
+              if (!event.defaultPrevented && !selected) navigateToTab(route.key);
             }}
-            onLongPress={() => navigation.emit({ type: 'tabLongPress', target: route.key })}
+            onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
             style={styles.tab}
           >
             <View
               testID={`tab-icon-${item.route}`}
-              style={[styles.icon, item.route === 'explore' && styles.primaryIcon]}
+              style={[styles.icon, item.route === 'book' && styles.primaryIcon]}
             >
               {item.route === 'index' ? (
                 <Svg width={26} height={26} viewBox="0 0 36 36">
@@ -67,7 +66,7 @@ export function PlaySpotTabBar({ state, navigation }: BottomTabBarProps) {
               ) : (
                 <PlaySpotIcon
                   name={item.icon}
-                  size={item.route === 'explore' ? 28 : 24}
+                  size={item.route === 'book' ? 28 : 24}
                   scale={1}
                 />
               )}

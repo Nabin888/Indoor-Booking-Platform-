@@ -73,6 +73,7 @@ export default function Bookings() {
           <Card key={b.id}>
             <Row>
               <Image
+                loading="eager"
                 source={venueSource(b.venueId, b.venueImage)}
                 style={{ width: 72, height: 72, borderRadius: 12 }}
               />

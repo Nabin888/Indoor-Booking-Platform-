@@ -4,6 +4,7 @@
   "private": true,
   "workspaces": [
     "apps/*",
+    "apps/venue/owner/webportal",
     "backend/*",
     "packages/*"
   ],
@@ -19,6 +20,11 @@
     "preview": "npm run web -w @kheldim/mobile",
     "preapi": "npm run build -w @kheldim/domain",
     "api": "npm run dev -w @kheldim/api",
+    "admin": "npm run dev -w @kheldim/admin",
+    "admin:build": "npm run build -w @kheldim/admin",
+    "admin:bootstrap": "npm run admin:bootstrap -w @kheldim/api --",
+    "owner-portal": "npm run dev -w @kheldim/owner-portal",
+    "owner-portal:build": "npm run build -w @kheldim/owner-portal",
     "sandbox:configure": "node scripts/configure-esewa-sandbox.cjs",
     "sandbox:configure:local": "node scripts/configure-esewa-sandbox.cjs --docker",
     "api:sandbox": "node scripts/start-sandbox-api.cjs",
@@ -28,7 +34,7 @@
     "test:integration:sandbox": "node --env-file=.env.sandbox.local node_modules/vitest/vitest.mjs run backend/api/src/bookings.integration.test.ts",
     "build": "npm run build -w @kheldim/domain && npm run build -w @kheldim/api",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "eslint apps/mobile backend/api/src packages --max-warnings=0",
+    "lint": "eslint apps/mobile apps/admin apps/venue backend/api/src packages --max-warnings=0",
     "test": "vitest run",
     "db:generate": "npm run db:generate -w @kheldim/api",
     "db:migrate": "npm run db:migrate -w @kheldim/api",
@@ -43,15 +49,18 @@
     "@types/node": "^22.18.0",
     "eslint": "^9.39.0",
     "prettier": "^3.9.10",
-    "react-native-reanimated": "4.5.1",
-    "react-native-worklets": "0.10.1",
+    "react-native-reanimated": "4.7.1",
+    "react-native-worklets": "0.13.0",
     "tsx": "^4.20.6",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.0",
     "vitest": "^5.0.4"
   },
   "overrides": {
-    "react-native-reanimated": "4.5.1",
-    "react-native-worklets": "0.10.1"
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.0",
+    "react-native-reanimated": "4.7.1",
+    "react-native-worklets": "0.13.0"
   }
 }

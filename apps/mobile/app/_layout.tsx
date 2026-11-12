@@ -3,6 +3,7 @@ import { View, Platform, ActivityIndicator, AppState, type ViewStyle } from 'rea
 import { Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
+import { Ionicons } from '@expo/vector-icons';
 import { Inter_400Regular } from '@expo-google-fonts/inter/400Regular';
 import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
 import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
@@ -11,6 +12,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { colors } from '@kheldim/design-tokens';
 import { useApp } from '../src/lib/state';
 import { PushProvider } from '../src/notifications/PushProvider';
+import { LiveAvailability } from '../src/lib/live';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: { staleTime: 60000, retry: 1, refetchOnWindowFocus: true },
@@ -19,7 +21,13 @@ export const queryClient = new QueryClient({
 });
 export default function Layout() {
   const pathname = usePathname();
-  const [loaded, fontError] = useFonts({ Inter_400Regular, Inter_500Medium, Inter_700Bold });
+  // Preload the icon font: icons that load it lazily throw an uncaught error if loading times out.
+  const [loaded, fontError] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_700Bold,
+    ...Ionicons.font,
+  });
   const ready = useApp((s) => s.ready);
   const hydrate = useApp((s) => s.hydrate);
   useEffect(() => {
@@ -35,6 +43,7 @@ export default function Layout() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
+        <LiveAvailability />
         <View
           style={[
             { flex: 1, backgroundColor: Platform.OS === 'web' ? '#E7EBEE' : colors.bg },

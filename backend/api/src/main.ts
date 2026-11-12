@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Controller, Get, Module } from '@nestjs/common';
+import { Controller, Get, Inject, Module } from '@nestjs/common';
 import { NestFactory, APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -19,20 +19,33 @@ import { FirebasePushSender, PushController, PushService } from './push';
 import { NestSmsService } from './nestsms';
 import { SmsReminderWorker } from './sms-reminders';
 import { SmsDeliveryWorker } from './sms-delivery';
+import { adminControllers, adminProviders } from './admin/module';
+import { OwnerPosController, OwnerPosService } from './owner-pos';
+import { AvailabilityController, AvailabilityFeed } from './realtime';
+import { AdminGuard } from './admin/guard';
+import { PlatformSettings } from './admin/settings';
 @Controller()
 class HealthController {
+  constructor(@Inject(PlatformSettings) private settings: PlatformSettings) {}
   @Public() @Get('health') health() {
     return ok({ status: 'ok' });
   }
-  @Public() @Get('config') config() {
+  @Public() @Get('config') async config() {
+    const [maintenance, bookingsPaused, commissionBps] = await Promise.all([
+      this.settings.get('maintenance'),
+      this.settings.get('bookingsPaused'),
+      this.settings.commissionBps(),
+    ]);
     return ok({
-      commissionBps: Number(process.env.COMMISSION_BPS),
+      commissionBps,
       advanceBps: Number(process.env.ADVANCE_BPS),
       developmentPayments:
         process.env.PAYMENT_MODE === 'development' && process.env.NODE_ENV !== 'production',
       paymentEnvironment:
         process.env.PAYMENT_MODE === 'development' ? 'simulation' : process.env.ESEWA_ENV,
       nativeVerificationReady: sdkVerificationReady(),
+      maintenance: maintenance.enabled ? maintenance : null,
+      bookingsPaused: bookingsPaused.enabled ? bookingsPaused : null,
     });
   }
 }
@@ -56,6 +69,9 @@ class HealthController {
     OwnerController,
     TeamsController,
     PushController,
+    OwnerPosController,
+    AvailabilityController,
+    ...adminControllers,
   ],
   providers: [
     Database,
@@ -71,8 +87,13 @@ class HealthController {
     NestSmsService,
     SmsReminderWorker,
     SmsDeliveryWorker,
+    ...adminProviders,
+    OwnerPosService,
+    AvailabilityFeed,
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: SessionGuard },
+    // Runs after SessionGuard. Owns every route marked with AdminController().
+    { provide: APP_GUARD, useClass: AdminGuard },
   ],
 })
 class AppModule {}

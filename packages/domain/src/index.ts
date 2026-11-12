@@ -1,5 +1,10 @@
 import { z } from 'zod';
+import { userPasswordSchema } from './password';
 export { canCheckIn, paymentOutcome } from './booking-policy';
+export * from './admin';
+export * from './owner';
+export * from './pricing';
+export * from './password';
 export type Sport = { id: string; name: string; icon: string };
 export type Court = { id: string; name: string; sportId: string; format: string };
 export type Equipment = {
@@ -62,6 +67,8 @@ export type Booking = {
   advance: number;
   remaining: number;
   equipmentTotal: number;
+  /** Coupon discount in paisa, already deducted from total. */
+  discount?: number;
   timeSlots?: { startsAt: string; endsAt: string; price: number }[];
   expiresAt: string;
   qrToken?: string;
@@ -73,6 +80,8 @@ export type User = {
   phone: string;
   role: 'PLAYER' | 'VENUE_OWNER' | 'PLATFORM_ADMIN';
   points: number;
+  /** True for venue owners and venue staff: they can open the turf owner workspace (POS). */
+  workspace?: boolean;
 };
 export type Session = { accessToken: string; refreshToken: string; user: User };
 export type Match = {
@@ -97,6 +106,12 @@ export type Product = {
   price: number;
   icon: string;
   sizes: string[];
+  /** Optional storefront details; the API catalog does not provide these yet. */
+  tag?: string;
+  rating?: number;
+  compareAtPrice?: number;
+  highlight?: string;
+  image?: string;
 };
 export type PaymentIntent = { bookingId: string; checkoutUrl: string };
 export type ApiEnvelope<T> =
@@ -123,6 +138,19 @@ export const otpVerifySchema = z.object({
   code: z.string().regex(/^\d{6}$/),
   name: z.string().trim().min(2).max(80).optional(),
 });
+/** Create account: name, number and password, then an SMS code (register/verify). */
+export const registerStartSchema = z.object({
+  phone: phoneSchema,
+  name: z.string().trim().min(2).max(80),
+  password: userPasswordSchema,
+});
+/** Log in: number and password, then an SMS code (login/verify). */
+export const loginStartSchema = z.object({
+  phone: phoneSchema,
+  password: z.string().min(1).max(128),
+});
+export const codeSchema = z.object({ phone: phoneSchema, code: z.string().regex(/^\d{6}$/) });
+export const resetVerifySchema = codeSchema.extend({ password: userPasswordSchema });
 export const equipmentSelectionSchema = z
   .object({
     equipmentId: z.string().min(1),
@@ -130,11 +158,17 @@ export const equipmentSelectionSchema = z
     size: z.string().max(20).optional(),
   })
   .strict();
+export const couponCodeSchema = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z0-9][A-Z0-9-]{2,31}$/, 'Enter a valid coupon code');
 export const createBookingSchema = z
   .object({
     slotId: z.string().uuid(),
     slotIds: z.array(z.string().uuid()).min(1).max(15).optional(),
     equipment: z.array(equipmentSelectionSchema).max(12).default([]),
+    couponCode: couponCodeSchema.optional(),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -174,6 +208,35 @@ export function quote(court: number, equipment: number, commissionBps = 800, adv
     venueSettlement: total - commission,
     advance,
     remaining: total - advance,
+  };
+}
+export type DiscountFunder = 'PLATFORM' | 'VENUE';
+/**
+ * quote() with an offer applied. Commission keeps its existing basis (the undiscounted court
+ * price); whoever funds the offer absorbs the discount. A platform-funded discount larger than
+ * the commission makes commission negative: Kheldim then owes the venue the difference.
+ */
+export function discountedQuote(
+  court: number,
+  equipment: number,
+  commissionBps: number,
+  advanceBps: number,
+  discount: number,
+  fundedBy: DiscountFunder,
+) {
+  const base = quote(court, equipment, commissionBps, advanceBps);
+  if (!Number.isSafeInteger(discount) || discount < 0 || discount > court)
+    throw new Error('Invalid discount');
+  const total = base.total - discount;
+  const commission = fundedBy === 'PLATFORM' ? base.commission - discount : base.commission;
+  const advance = basisPoints(total, advanceBps);
+  return {
+    total,
+    commission,
+    venueSettlement: total - commission,
+    advance,
+    remaining: total - advance,
+    discount,
   };
 }
 export function nepalDate(date = new Date()): string {

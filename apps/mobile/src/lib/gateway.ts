@@ -28,6 +28,21 @@ export const DEMO =
   process.env.EXPO_PUBLIC_DEMO_MODE === 'true' ||
   (__DEV__ && process.env.EXPO_PUBLIC_DEMO_MODE !== 'false');
 const API = resolveApiBase(process.env.EXPO_PUBLIC_API_URL, __DEV__, devServerUrl());
+export type Announcement = {
+  id: string;
+  version: number;
+  title: string;
+  body: string;
+  kind: string;
+  placement: 'HOME_BANNER' | 'CARD' | 'POPUP';
+  priority: number;
+  imageUrl: string | null;
+  ctaLabel: string | null;
+  ctaLink: string | null;
+  frequency: 'ALWAYS' | 'ONCE_PER_USER' | 'ONCE_PER_SESSION';
+  dismissible: boolean;
+  expiresAt: string | null;
+};
 let refreshing: Promise<Session> | null = null;
 export class ApiError extends Error {
   constructor(
@@ -85,6 +100,15 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
   if (!response.ok) throw new ApiError('Request failed. Please try again.', response.status);
   return body.data;
 }
+/** Authenticated API call with session refresh, for feature modules such as the owner POS. */
+export const apiRequest = request;
+export type AuthFlow = 'register' | 'login' | 'reset';
+const AUTH_PATHS: Record<AuthFlow, string> = {
+  register: '/auth/register/start',
+  login: '/auth/login/start',
+  reset: '/auth/password/reset/start',
+};
+export const apiBase = () => API;
 async function demoBookings(): Promise<Booking[]> {
   const raw = await AsyncStorage.getItem('kheldim.demo.bookings.v1');
   let rows: Booking[] = [];
@@ -256,6 +280,9 @@ export const gateway = {
     await AsyncStorage.setItem('kheldim.demo.matches', JSON.stringify([...rows, m]));
     return m;
   },
+  /** Published in-app content from the admin portal. Demo builds show none. */
+  announcements: (): Promise<Announcement[]> =>
+    DEMO ? Promise.resolve([]) : cachedCatalog('/content/announcements'),
   sports: (): Promise<Sport[]> => (DEMO ? Promise.resolve(demoSports) : cachedCatalog('/sports')),
   venues: (): Promise<Venue[]> => (DEMO ? Promise.resolve(demoVenues) : cachedCatalog('/venues')),
   venue: (id: string): Promise<Venue> =>
@@ -294,21 +321,47 @@ export const gateway = {
       return slot;
     });
   },
-  async sendOtp(phone: string) {
+  /**
+   * Step 1 of create account (name + number + password), log in (number + password) or forgot
+   * password: the server checks the details, then texts a 6-digit code.
+   */
+  async authStart(flow: AuthFlow, body: { phone: string; name?: string; password?: string }) {
+    const { phone, name, password } = body;
+    // The server accepts only each step's own fields.
+    const fields =
+      flow === 'register'
+        ? { phone, name, password }
+        : flow === 'login'
+          ? { phone, password }
+          : { phone };
     return DEMO
       ? { expiresIn: 300, resendAfter: 60 }
-      : request<{ expiresIn: number; resendAfter: number }>('/auth/otp/send', {
+      : request<{ expiresIn: number; resendAfter: number }>(AUTH_PATHS[flow], {
           method: 'POST',
-          body: JSON.stringify({ phone }),
+          body: JSON.stringify(fields),
         });
   },
-  async verifyOtp(phone: string, code: string, name: string, owner: boolean): Promise<Session> {
-    if (!DEMO)
-      return request('/auth/otp/verify', {
-        method: 'POST',
-        body: JSON.stringify({ phone, code, ...(name ? { name } : {}) }),
-      });
+  /**
+   * Step 2: the SMS code (plus the new password when resetting). Log in and reset return the
+   * signed-in session; create account returns null (the new account then logs in).
+   */
+  async authVerify(
+    flow: AuthFlow,
+    input: { phone: string; code: string; password?: string; name: string; owner: boolean },
+  ): Promise<Session | null> {
+    const { phone, code, password, name, owner } = input;
+    if (!DEMO) {
+      const result = await request<Session | { registered: true }>(
+        AUTH_PATHS[flow].replace(/start$/, 'verify'),
+        {
+          method: 'POST',
+          body: JSON.stringify({ phone, code, ...(flow === 'reset' ? { password } : {}) }),
+        },
+      );
+      return flow === 'register' ? null : (result as Session);
+    }
     if (code !== '123456') throw new ApiError('Use the development code 123456');
+    if (flow === 'register') return null;
     return {
       accessToken: 'demo-access',
       refreshToken: 'demo-refresh',

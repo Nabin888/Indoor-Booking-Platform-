@@ -45,4 +45,20 @@ describe('notification payloads and navigation', () => {
       body: 'Open Kheldim to view this update.',
     });
   });
+  it('opens campaign links only when they are on the in-app allowlist', () => {
+    const campaign = { ...payload, type: 'campaign', targetId: 'campaign-1' };
+    expect(
+      pushDestination(parsePushData({ ...campaign, link: '/venue/royal-futsal' })!, 'user-a'),
+    ).toEqual({
+      pathname: '/venue/[id]',
+      params: { id: 'royal-futsal' },
+    });
+    // A link outside the allowlist is dropped while parsing, so the app falls back safely.
+    const unsafe = parsePushData({ ...campaign, link: 'https://evil.example/pay' });
+    expect(unsafe).toEqual(campaign);
+    expect(pushDestination(unsafe!, 'user-a')).toEqual({ pathname: '/account/notifications' });
+    expect(pushDestination({ ...payload, type: 'venue_status' }, 'user-a')).toEqual({
+      pathname: '/owner',
+    });
+  });
 });

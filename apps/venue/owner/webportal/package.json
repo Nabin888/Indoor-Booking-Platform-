@@ -1,0 +1,25 @@
+{
+  "name": "@kheldim/owner-portal",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "predev": "npm --prefix ../../../.. run build -w @kheldim/domain",
+    "dev": "next dev --port 3200",
+    "prebuild": "npm --prefix ../../../.. run build -w @kheldim/domain",
+    "build": "next build",
+    "start": "next start --port 3200",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kheldim/domain": "*",
+    "@tanstack/react-query": "^5.90.0",
+    "next": "16.4.3",
+    "react": "19.3.0",
+    "react-dom": "19.3.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.0",
+    "@types/react-dom": "~19.2.0",
+    "typescript": "~5.9.3"
+  }
+}

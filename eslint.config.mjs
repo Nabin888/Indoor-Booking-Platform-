@@ -1,6 +1,8 @@
 import tseslint from 'typescript-eslint';
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/.expo/**'] },
+  {
+    ignores: ['**/node_modules/**', '**/dist/**', '**/.expo/**', '**/.next/**', '**/next-env.d.ts'],
+  },
   ...tseslint.configs.recommended,
   {
     rules: {

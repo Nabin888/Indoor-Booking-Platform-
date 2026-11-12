@@ -15,7 +15,7 @@ import { router } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
 import { dateAfter, nepalDate } from '@kheldim/domain';
 import { colors as c, playSpot as p } from '@kheldim/design-tokens';
-import { Card, Icon, Row, State, Text } from '../components/ui';
+import { Card, Icon, MAX_FONT_SCALE, Row, State, Text } from '../components/ui';
 import { ChoiceSheet } from '../components/ChoiceSheet';
 import { gateway, DEMO } from '../lib/gateway';
 import LiveCourtBookingScreen from './LiveCourtBookingScreen';
@@ -84,25 +84,28 @@ function Control({
     </Pressable>
   );
 }
-export default function CourtBookingScreen(props: {
+export type CourtBookingProps = {
   venueId: string;
   initialDate?: string;
   initialHour?: number | null;
-}) {
+  /** From Quick Book: the chosen court and every chosen hour. */
+  initialCourtId?: string;
+  initialHours?: number[];
+};
+export default function CourtBookingScreen(props: CourtBookingProps) {
   return DEMO ? <CourtBookingPrototype {...props} /> : <LiveCourtBookingScreen {...props} />;
 }
 function CourtBookingPrototype({
   venueId,
   initialDate,
   initialHour = null,
-}: {
-  venueId: string;
-  initialDate?: string;
-  initialHour?: number | null;
-}) {
+  initialCourtId,
+  initialHours,
+}: CourtBookingProps) {
   const { width, height, fontScale } = useWindowDimensions();
   const desktop = width >= 1024;
-  const pinTop = !desktop && height >= 720 && fontScale <= 1.2;
+  // Text never renders larger than MAX_FONT_SCALE, so judge the layout by that capped scale.
+  const pinTop = !desktop && height >= 720 && Math.min(fontScale, MAX_FONT_SCALE) <= 1.2;
   const [now, setNow] = useState(() => new Date());
   const today = nepalDate(now);
   const validDate =
@@ -113,7 +116,7 @@ function CourtBookingPrototype({
       ? initialDate
       : today;
   const [state, dispatch] = useReducer(courtPrototypeReducer, undefined, () =>
-    initialCourtPrototype(validDate, today, initialHour, now),
+    initialCourtPrototype(validDate, today, initialHours ?? initialHour, now, initialCourtId),
   );
   const [favorite, setFavorite] = useState(false);
   const [dateOpen, setDateOpen] = useState(false);
@@ -151,6 +154,7 @@ function CourtBookingPrototype({
       <Card style={styles.venue}>
         <Row style={{ gap: 10, alignItems: 'stretch' }}>
           <Image
+            loading="eager"
             source={venueSource(venue.data.id, venue.data.image)}
             contentFit="cover"
             accessibilityLabel={`${venue.data.name} court photo`}

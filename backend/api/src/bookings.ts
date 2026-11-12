@@ -8,9 +8,11 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
   Param,
   Post,
   Req,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Prisma, type Booking as Row, type BookingHour, type Venue } from '@prisma/client';
@@ -28,6 +30,9 @@ import { Database, REDIS, ok, secret } from './core';
 import { type AuthRequest } from './auth';
 import { CatalogService } from './catalog';
 import { enqueuePush } from './push-events';
+import { PlatformSettings } from './admin/settings';
+import { applyOffer } from './admin/offers';
+import { AvailabilityFeed } from './realtime';
 export const qrToken = (id: string) =>
   createHmac('sha256', secret('QR_SECRET')).update(`booking:${id}`).digest('base64url');
 export const fingerprint = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -56,6 +61,7 @@ export function bookingDto(
     status: row.status,
     total: row.total,
     equipmentTotal: row.equipmentTotal,
+    ...(row.discount ? { discount: row.discount } : {}),
     ...(row.hours?.length
       ? {
           timeSlots: row.hours.map((h) => ({
@@ -78,14 +84,23 @@ export class BookingService {
     @Inject(Database) private db: Database,
     @Inject(REDIS) private redis: Redis,
     @Inject(CatalogService) private catalog: CatalogService,
+    // Optional so isolated tests can build the service; the app module always provides it.
+    @Optional() @Inject(PlatformSettings) private settings?: PlatformSettings,
+    @Optional() @Inject(AvailabilityFeed) private feed?: AvailabilityFeed,
   ) {}
-  async create(userId: string, data: CreateBooking, idempotencyKey: string) {
+  async create(
+    userId: string,
+    data: CreateBooking,
+    idempotencyKey: string,
+    options: { walkIn?: boolean } = {},
+  ) {
     const slotIds = [...(data.slotIds ?? [data.slotId])].sort();
     const requestHash = fingerprint(
       JSON.stringify({
         slotId: data.slotId,
         ...(slotIds.length > 1 ? { slotIds } : {}),
         equipment: [...data.equipment].sort((a, b) => a.equipmentId.localeCompare(b.equipmentId)),
+        ...(data.couponCode ? { couponCode: data.couponCode } : {}),
       }),
     );
     const previous = await this.db.booking.findUnique({
@@ -97,6 +112,14 @@ export class BookingService {
         throw new ConflictException('Idempotency key was used for a different booking');
       return bookingDto(previous);
     }
+    // Emergency control from the admin portal. Venue staff can still record walk-ins.
+    const paused = await this.settings?.get('bookingsPaused');
+    if (paused?.enabled && !options.walkIn)
+      throw new ServiceUnavailableException(
+        paused.message || 'New bookings are paused for a short while. Please try again later.',
+      );
+    const commissionBps =
+      (await this.settings?.commissionBps()) ?? Number(process.env.COMMISSION_BPS);
     await this.catalog.expire();
     const lockKey = `slot:${slotIds[0]}`;
     const lockValue = randomUUID();
@@ -111,11 +134,18 @@ export class BookingService {
           );
           const slots = await tx.slot.findMany({
             where: { id: { in: slotIds } },
-            include: { court: true, booking: true, reservation: true },
+            include: {
+              court: { include: { venue: { select: { status: true } } } },
+              booking: true,
+              reservation: true,
+            },
             orderBy: { startsAt: 'asc' },
           });
           const slot = slots[0];
           const last = slots.at(-1);
+          // Only approved venues accept bookings, whichever client calls the API.
+          if (slots.some((s) => s.court.venue.status !== 'APPROVED'))
+            throw new ConflictException('This venue is not accepting bookings right now.');
           if (
             !slot ||
             !last ||
@@ -169,12 +199,23 @@ export class BookingService {
             equipmentTotal += item.price * selected.quantity;
             selections.push({ ...selected, unitPrice: item.price });
           }
-          const amounts = quote(
-            slots.reduce((sum, s) => sum + s.price, 0),
-            equipmentTotal,
-            Number(process.env.COMMISSION_BPS),
-            Number(process.env.ADVANCE_BPS),
-          );
+          const courtTotal = slots.reduce((sum, s) => sum + s.price, 0);
+          const advanceBps = Number(process.env.ADVANCE_BPS);
+          // The coupon is validated and its limits locked in this transaction; client prices are ignored.
+          const offer = data.couponCode
+            ? await applyOffer(tx, {
+                code: data.couponCode,
+                userId,
+                venueId: slot.court.venueId,
+                sportIds: [slot.court.sportId],
+                courtTotal,
+                equipmentTotal,
+                commissionBps,
+                advanceBps,
+              })
+            : null;
+          const amounts =
+            offer?.amounts ?? quote(courtTotal, equipmentTotal, commissionBps, advanceBps);
           return tx.booking.create({
             data: {
               userId,
@@ -184,12 +225,22 @@ export class BookingService {
               courtName: slot.court.name,
               startsAt: slot.startsAt,
               endsAt: last.endsAt,
-              courtTotal: slots.reduce((sum, s) => sum + s.price, 0),
+              courtTotal,
               equipmentTotal,
               total: amounts.total,
               advance: amounts.advance,
               remaining: amounts.remaining,
               commission: amounts.commission,
+              ...(offer
+                ? {
+                    discount: offer.discount,
+                    offerId: offer.offer.id,
+                    discountFundedBy: offer.offer.fundedBy,
+                    redemption: {
+                      create: { offerId: offer.offer.id, userId, amount: offer.discount },
+                    },
+                  }
+                : {}),
               code: `KHL-${randomBytes(6).toString('hex').toUpperCase()}`,
               idempotencyKey,
               requestHash,
@@ -209,6 +260,7 @@ export class BookingService {
         },
         { timeout: 10000 },
       );
+      this.feed?.announce(row.venueId);
       return bookingDto(row);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -249,7 +301,8 @@ export class BookingService {
     return row;
   }
   async cancel(id: string, userId: string) {
-    return this.db.$transaction(async (tx) => {
+    let freed: string | undefined;
+    const result = await this.db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Booking" WHERE id=${id}::uuid FOR UPDATE`;
       const row = await tx.booking.findUnique({ where: { id }, include: bookingInclude });
       if (!row || row.userId !== userId) throw new NotFoundException('Booking not found');
@@ -284,8 +337,11 @@ export class BookingService {
             ? 'Your booking was cancelled. Open Keldim to review the refund status.'
             : 'Your reservation was cancelled. Open Keldim for details.',
       });
+      freed = row.venueId;
       return bookingDto(updated);
     });
+    if (freed) this.feed?.announce(freed);
+    return result;
   }
 }
 @ApiTags('Bookings')
