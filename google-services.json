@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "783281197116",
+    "project_id": "go-futsal-b5618",
+    "storage_bucket": "go-futsal-b5618.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:783281197116:android:05d50052dd57b8479fb339",
+        "android_client_info": {
+          "package_name": "com.keldim.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBpQ84uwYX_NuUqjOhrzrfYJmN8xPnV5Qk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:783281197116:android:78977003a79b23389fb339",
+        "android_client_info": {
+          "package_name": "com.kheldim.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBpQ84uwYX_NuUqjOhrzrfYJmN8xPnV5Qk"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

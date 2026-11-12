@@ -1,0 +1,39 @@
+﻿{
+  "id": "6acb5656-7c22-40d0-b5c0-92292cabba06",
+  "status": "IN_PROGRESS",
+  "platform": "ANDROID",
+  "artifacts": {},
+  "fingerprint": {
+    "id": "01a16753-987c-7ac7-84db-718cc837b3d9",
+    "hash": "f1fe8bbbad1e53918a92d2dc2ca33f15c02c75ca"
+  },
+  "initiatingActor": {
+    "id": "6e671848-8719-47a0-92b9-ff147565825c",
+    "displayName": "stevemusk"
+  },
+  "logFiles": [
+    "https://storage.googleapis.com/eas-workflows-production/logs/1d0dc4a6-7938-4ab6-81ee-8bb30a9270b5/6acb5656-7c22-40d0-b5c0-92292cabba06/2026-10-23T05%3A54%3A58Z-8ba64de7-824f-46a4-bb32-482ac330a8d4.txt?X-Goog-Algorithm=GOOG4-RSA-SHA256&X-Goog-Credential=www-production%40exponentjs.iam.gserviceaccount.com%2F20261023%2Fauto%2Fstorage%2Fgoog4_request&X-Goog-Date=20261023T055722Z&X-Goog-Expires=900&X-Goog-SignedHeaders=host&X-Goog-Signature=5a09ca7610eba214cd77cba15a072ca49d379c7622c2a70fc2ead9e5c0efaef2c1e578b18d5884fc6ba0921d153127154c411a83946ce02702ba7396821a69ed5fbfd4db00f93a0a180dc7a6cacb054d2d9e911bd02a36776ca4441b4e0de2165492c1bfd73364b4df7775d4129791fc685ed66bbc1c9e50c4b44f463296256b448db448b4ae8e8a8ad47507296ea6cf544d692c6cf1c426469220adf4b13ff7f9412c4504c468d53295eee19abfd78e84439126892d1d80bfc4b58f29c1d6e5af01e73017377f200dfa14fdcfc0a40dd3badfc6926377e60b13af86b986a72583708b2902a6659a364aecc6a9594b42f23bc2006391db8090b8ca338800f107"
+  ],
+  "app": {
+    "id": "1d0dc4a6-7938-4ab6-81ee-8bb30a9270b5",
+    "name": "kheldim-platform",
+    "slug": "kheldim-platform",
+    "ownerAccount": {
+      "id": "39368d8c-0780-4660-921c-ac01bbe96a10",
+      "name": "stevemusk"
+    }
+  },
+  "distribution": "INTERNAL",
+  "buildProfile": "development",
+  "appIdentifier": "com.kheldim.app",
+  "sdkVersion": "57.0.0",
+  "appVersion": "0.1.0",
+  "appBuildVersion": "1",
+  "gitCommitHash": "d9d9285b443b86402cbe772117d4a60aeb8693a6",
+  "gitCommitMessage": "Initial commit",
+  "priority": "NORMAL_PLUS",
+  "createdAt": "2026-10-23T05:54:54.120Z",
+  "updatedAt": "2026-10-23T05:55:03.097Z",
+  "expirationDate": "2026-11-06T05:54:54.166Z",
+  "isForIosSimulator": false
+}

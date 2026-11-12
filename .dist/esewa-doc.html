@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport">
+    <title>eSewa Developer Docs</title>
+
+    <link rel="icon" type="image/x-icon" href="/assets/img/eSewa-logo-small.png">
+
+    <script src="https://developer.esewa.com.np/assets/js/theme-init.js"></script>
+
+   <link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700;900&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.12.0/build/styles/atom-one-dark.min.css" rel="stylesheet">
+
+    <link href="https://developer.esewa.com.np/assets/css/docs.css" rel="stylesheet">
+</head>
+
+<body data-initial-page="Android">
+    <a href="#doc-content" class="skip-link">Skip to content</a>
+
+    <header class="topbar">
+        <button class="menu-toggle" id="menu-toggle" aria-label="Toggle navigation">
+            <span></span><span></span><span></span>
+        </button>
+        <a href="/" class="brand">
+            <img src="https://developer.esewa.com.np/assets/img/esewa-logo-light.png" alt="eSewa" class="logo-light">
+            <img src="https://developer.esewa.com.np/assets/img/esewa-logo-dark.png" alt="eSewa" class="logo-dark">
+
+            <span class="divider">/</span>
+            <span class="doc-label">Developer Docs</span>
+        </a>
+        <div class="topbar-search">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="nav-search" placeholder="Search docs…" autocomplete="off">
+            <div id="search-results" class="search-results"></div>
+        </div>
+        <button class="mobile-search-toggle" id="mobile-search-toggle" aria-label="Search docs">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        </button>
+        <button class="theme-toggle" id="theme-toggle" aria-label="Toggle dark mode">
+            <svg class="icon-sun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+            <svg class="icon-moon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+    </header>
+
+    <div class="shell">
+        <aside class="sidebar" id="sidebar">
+            <ul class="menu" id="nav-menu"></ul>
+        </aside>
+
+        <main class="content-col">
+            <div class="breadcrumb" id="breadcrumb"></div>
+            <div id="doc-content" tabindex="-1">Loading…</div>
+        </main>
+
+        <aside class="toc-col">
+            <div class="toc-label">On this page</div>
+            <ul class="toc-list" id="toc-list"></ul>
+        </aside>
+    </div>
+
+   
+<!-- Footer loaded from CDN -->
+<div id="footer-container"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/marked@18.0.10/lib/marked.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.12.0/build/highlight.min.js"></script>
+
+    <script src="https://developer.esewa.com.np/assets/js/docs.js"></script>
+</body>
+
+</html>
+<script id="f5_cspm">(function(){var f5_cspm={f5_p:'LELOFPFIPIHAJMLCEONDDLKKLBKLNHLNGCHPBGJKPAMLKLBOMGCJALMLIKJMBLBFLMMBLAMIAAIILEKIEOOAKEFDAAOIKKFHIHHKLCBEAOPKJAIODLAEFDLEIHAJDCEN',setCharAt:function(str,index,chr){if(index>str.length-1)return str;return str.substr(0,index)+chr+str.substr(index+1);},get_byte:function(str,i){var s=(i/16)|0;i=(i&15);s=s*32;return((str.charCodeAt(i+16+s)-65)<<4)|(str.charCodeAt(i+s)-65);},set_byte:function(str,i,b){var s=(i/16)|0;i=(i&15);s=s*32;str=f5_cspm.setCharAt(str,(i+16+s),String.fromCharCode((b>>4)+65));str=f5_cspm.setCharAt(str,(i+s),String.fromCharCode((b&15)+65));return str;},set_latency:function(str,latency){latency=latency&0xffff;str=f5_cspm.set_byte(str,40,(latency>>8));str=f5_cspm.set_byte(str,41,(latency&0xff));str=f5_cspm.set_byte(str,35,2);return str;},wait_perf_data:function(){try{var wp=window.performance.timing;if(wp.loadEventEnd>0){var res=wp.loadEventEnd-wp.navigationStart;if(res<60001){var cookie_val=f5_cspm.set_latency(f5_cspm.f5_p,res);window.document.cookie='f5avr0696753633aaaaaaaaaaaaaaaa_cspm_='+encodeURIComponent(cookie_val)+';path=/;'+'';}
+return;}}
+catch(err){return;}
+setTimeout(f5_cspm.wait_perf_data,100);return;},go:function(){var chunk=window.document.cookie.split(/\s*;\s*/);for(var i=0;i<chunk.length;++i){var pair=chunk[i].split(/\s*=\s*/);if(pair[0]=='f5_cspm'&&pair[1]=='1234')
+{var d=new Date();d.setTime(d.getTime()-1000);window.document.cookie='f5_cspm=;expires='+d.toUTCString()+';path=/;'+';';setTimeout(f5_cspm.wait_perf_data,100);}}}}
+f5_cspm.go();}());</script>
